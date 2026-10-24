@@ -498,3 +498,28 @@ def test_purge_removes_only_logs_older_than_retention(app):
         assert deleted == 1
         remaining = WatchCheckLog.query.all()
         assert len(remaining) == 1 and remaining[0].id == fresh.id
+
+
+def test_past_watch_is_purged_at_korean_midnight_even_though_server_is_still_utc_yesterday(app, monkeypatch, sent):
+    """서버(Render)는 UTC 라서 한국 새벽 06시는 아직 '전날 21시'다. 감시 만료를 서버 로컬 날짜로
+    판단하면 하루가 끝난 배 감시가 한국 시간 09시까지 남아 계속 수집된다(실제로 겪음).
+    기준은 항상 한국(KST) 날짜여야 한다. 먼 미래로 시계를 고정해 실제 오늘 날짜와 섞이지 않게 한다."""
+    import timeutil
+    from datetime import datetime
+    monkeypatch.setattr(run_scrape, 'create_app', lambda: app)
+    with app.app_context():
+        boat = add_boat_instance(name='배', url='https://b.example/x',
+                                 city='인천', port='남항(인천항)', note='', is_shared=False)
+        sub = upsert_subscriber('https://push.example/aaa', 'k', 'a')
+        add_watch(sub, boat.id, '1호', '2030-01-01')      # KST 로는 이미 하루가 지난 날짜
+        add_watch(sub, boat.id, '2호', '2030-01-02')      # KST 기준 오늘
+    monkeypatch.setattr('services.reservation_checker.check_single_boat',
+                        lambda *a, **kw: {'entries': [entry('2호', 'full', 0)]})
+    # UTC 2030-01-01 21:00 == KST 2030-01-02 06:00
+    monkeypatch.setattr(timeutil, '_utcnow', lambda: datetime(2030, 1, 1, 21, 0))
+
+    summary = run_scrape.run(delay=0)
+
+    assert summary['expired_watches'] == 1, 'KST 로 하루 지난 감시는 UTC 로는 아직 전날이어도 지워져야 한다'
+    with app.app_context():
+        assert [w.ship_name for w in Watch.query.all()] == ['2호']

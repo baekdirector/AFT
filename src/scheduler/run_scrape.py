@@ -148,7 +148,8 @@ def run_pipeline(dry_run: bool = False, delay: float = DEFAULT_DELAY) -> dict:
                'transitions': 0, 'sent': 0, 'reminders_sent': 0, 'expired_watches': 0,
                'purged_check_logs': 0, 'purged_visit_logs': 0}
 
-    today = datetime.date.today().isoformat()
+    from timeutil import kst_today
+    today = kst_today().isoformat()   # 서버는 UTC - 감시 날짜는 한국 날짜 기준이다
     summary['expired_watches'] = purge_past_watches(today)
     if summary['expired_watches']:
         logger.info('지난 날짜 감시 %d건을 지웠다', summary['expired_watches'])
