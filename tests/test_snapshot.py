@@ -97,10 +97,9 @@ def test_full_with_nonzero_available_is_still_full():
     """
     assert obs('full', 19).has_seat is False
 
-    # 예약완료(0) -> 예약마감(정원 19). 둘 다 자리가 없으므로 SEAT_OPEN 이면 안 된다.
-    # 사유가 바뀌었으니 STATUS_CHANGE 까지는 나올 수 있다.
-    t = compare(obs('reserved', 0), obs('full', 19))
-    assert t is not None and t.kind == STATUS_CHANGE
+    # 예약완료(0) -> 예약마감(정원 19). 둘 다 자리가 없다. 화면에는 둘 다 '예약마감'으로 보이므로
+    # 알릴 일이 아니다(실제로 '변한 게 없는데 알림이 왔다'는 제보가 이 경우였다).
+    assert compare(obs('reserved', 0), obs('full', 19)) is None
 
 
 @pytest.mark.parametrize('status', ['full', 'reserved', 'maintenance', 'cancelled'])
@@ -204,3 +203,15 @@ def test_entries_to_observations_tolerates_string_and_missing_available():
     assert [o.available for o in result] == [4, None, None]
     # available 이 없으면 status 로 판단한다
     assert [o.has_seat for o in result] == [True, True, False]
+
+
+@pytest.mark.parametrize('before,after', [('reserved', 'full'), ('full', 'reserved')])
+def test_reserved_and_full_are_the_same_sold_out_state(before, after):
+    """'예약완료'와 '예약마감'은 사이트마다 다르게 쓰는 같은 만석 표기다. 서로 바뀌어도 알리지 않는다."""
+    assert compare(obs(before, 0), obs(after, 0)) is None
+
+
+def test_maintenance_to_sold_out_is_still_a_status_change():
+    """사유가 정말 달라지는 전환(정비일 -> 만석)은 계속 알린다."""
+    t = compare(obs('maintenance'), obs('reserved', 0))
+    assert t is not None and t.kind == STATUS_CHANGE

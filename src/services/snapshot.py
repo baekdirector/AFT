@@ -27,6 +27,9 @@ OPEN_STATUSES = frozenset({'open'})
 # 자리가 없다고 보는 상태
 CLOSED_STATUSES = frozenset({'full', 'reserved', 'maintenance', 'cancelled'})
 
+# 같은 '만석'을 사이트가 다르게 표기한 것들(예약완료 / 예약마감). 서로 바뀌어도 알릴 변화가 아니다.
+SOLD_OUT_STATUSES = frozenset({'full', 'reserved'})
+
 # 신뢰할 수 없는 상태. 전환 판단에서 제외한다.
 UNRELIABLE_STATUSES = frozenset({'unknown', '', None})
 
@@ -93,6 +96,10 @@ class Observation:
         보여 가짜 알림이 나간다. 자리 0명인 open 은 full 과 같게 취급한다.
         """
         if self.status in OPEN_STATUSES and self.available == 0:
+            return 'full'
+        # '예약완료'(reserved)와 '예약마감'(full)은 화면에서 둘 다 '예약마감'으로 보이는 같은 만석 상태다.
+        # 사이트가 두 표기를 오가면(실측: 칸피싱 계열) 사용자에겐 변한 게 없는데 '상태 변경' 알림이 나갔다.
+        if self.status in SOLD_OUT_STATUSES:
             return 'full'
         return self.status
 
