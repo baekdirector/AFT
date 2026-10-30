@@ -1070,7 +1070,7 @@
       row.className = 'device-checklog-row' + (h.changed ? ' is-changed' : '');
       row.innerHTML =
         '<span class="device-checklog-time">' + esc(fmtLogTime(h.checked_at)) + '</span>' +
-        '<span class="device-checklog-what">' + esc(h.boat_name || h.ship_name || '-') + '</span>' +
+        '<span class="device-checklog-what">' + esc(h.ship_name || h.boat_name || '-') + '</span>' +
         '<span class="device-checklog-date" title="' + esc(h.target_date || '') + '">' +
           esc(h.target_date ? h.target_date.slice(5).replace('-', '/') : '-') +
         '</span>' +

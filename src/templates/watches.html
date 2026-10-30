@@ -813,6 +813,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 체크박스 선택 상태(감시 key = boat_id+ship_name+target_date 조합)
     const checked = new Set();
+    // '1호', '2호'처럼 번호뿐인 배는 어느 선사인지 알 수 없어서 선단 이름을 같이 보여 준다(서버 알림 문구와 같은 규칙).
+    function isNumberedShip(name) { return /^\s*(제\s*)?\d+\s*호?\s*$/.test(name || ''); }
+    function shipLabel(ship, boat) {
+      if (!ship) return boat || '-';
+      return (isNumberedShip(ship) && boat && boat !== ship) ? boat + ' ' + ship : ship;
+    }
     function watchKey(w) { return `${w.boat_id}|${w.ship_name}|${w.target_date}`; }
 
     function toggleChecked(w) {
@@ -953,7 +959,7 @@ document.addEventListener('DOMContentLoaded', function () {
           // 보여준다 - 아니면 "1호"만 보고 어느 선사인지 알 수 없다. 마지막
           // 확인 시각도 같은 줄에 붙여 "언제 기준 상태인지"를 알 수 있게 한다.
           const metaParts = [];
-          if (w.boat_name && w.boat_name !== w.ship_name) metaParts.push(w.boat_name);
+          if (isNumberedShip(w.ship_name) && w.boat_name && w.boat_name !== w.ship_name) metaParts.push(w.boat_name);
           metaParts.push(w.last_checked_at ? fmtLogTime(w.last_checked_at) + ' 확인' : '아직 확인 전');
           const metaLine = document.createElement('div');
           metaLine.className = 'watch-row-meta';
@@ -1082,7 +1088,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const what = document.createElement('span');
         what.className = 'watch-log-what';
-        what.textContent = h.boat_name || h.ship_name || '-';
+        // 사용자가 고른 배(ship) 이름이 주인공이다(선단 이름이 먼저 나오면 같은 선단의 다른 배와 구분이 안 된다).
+        what.textContent = shipLabel(h.ship_name, h.boat_name);
+        if (h.boat_name && h.boat_name !== h.ship_name) what.title = h.boat_name;
         row.appendChild(what);
 
         const date = document.createElement('span');

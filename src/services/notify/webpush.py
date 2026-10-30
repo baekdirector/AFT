@@ -13,6 +13,8 @@ Web Push 발송. Phase C.
 """
 from __future__ import annotations
 
+import re
+
 import json
 import logging
 import os
@@ -53,6 +55,17 @@ def _format_date_kor(date_str: str) -> str:
 _MUTE_ACTION = {'action': 'mute', 'title': '알림 끄기'}
 
 
+_NUMBERED_SHIP = re.compile(r'^\s*(제\s*)?\d+\s*호?\s*$')
+
+
+def _fleet_context(ship: str, boat_name: str | None) -> str | None:
+    """알림 본문에 덧붙일 선단(선사) 이름. 사용자가 고른 배 이름이 주인공이므로 기본은 붙이지 않는다.
+    '1호', '2호'처럼 번호뿐인 배만 어느 선사인지 알 수 없어서 선단 이름을 같이 보여 준다."""
+    if boat_name and boat_name != ship and _NUMBERED_SHIP.match(ship or ''):
+        return boat_name
+    return None
+
+
 def build_payload(transition, boat_name: str) -> dict:
     """전환 하나를 사람이 읽을 알림으로 바꾼다.
 
@@ -70,7 +83,7 @@ def build_payload(transition, boat_name: str) -> dict:
     ship = transition.ship_name
     date_label = _format_date_kor(transition.target_date)
     seats = transition.current_available
-    fleet = boat_name if boat_name and boat_name != ship else None
+    fleet = _fleet_context(ship, boat_name)
 
     if transition.kind == 'SEAT_OPEN':
         if seats and seats <= 2:
@@ -113,7 +126,7 @@ def build_reminder_payload(observation, boat_name: str) -> dict:
     ship = observation.ship_name
     date_label = _format_date_kor(observation.target_date)
     seats = observation.available
-    fleet = boat_name if boat_name and boat_name != ship else None
+    fleet = _fleet_context(ship, boat_name)
 
     if seats and seats <= 2:
         title = f'{ship} · 아직 마지막 {seats}석'
