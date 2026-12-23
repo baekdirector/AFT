@@ -210,12 +210,18 @@ def test_format_location_handles_missing_private_and_unresolved():
 
 def test_admin_table_shows_full_datetime_in_kst_not_utc(client, app, monkeypatch):
     """UTC로 저장된 visited_at이 화면에는 KST(UTC+9)로, "YYYY-MM-DD HH:MM:SS"
-    형태로 보여야 한다. 예: UTC 9/10 19:30 -> KST 9/11 04:30 (날짜까지 넘어감)."""
+    형태로 보여야 한다. 예: UTC 9/10 19:30 -> KST 9/11 04:30 (날짜까지 넘어감).
+
+    접속 이력은 최근 7일치만 보여주므로 고정 날짜 대신 이틀 전 19:30(UTC)을 쓴다."""
     from models import VisitLog
+
+    utc_day = datetime.utcnow().date() - timedelta(days=2)
+    visited_at = datetime(utc_day.year, utc_day.month, utc_day.day, 19, 30, 0)
+    kst_day = utc_day + timedelta(days=1)
 
     with app.app_context():
         db.session.add(VisitLog(path='/', method='GET', ip='127.0.0.1', device_type='pc',
-                                visited_at=datetime(2026, 9, 10, 19, 30, 0)))
+                                visited_at=visited_at))
         db.session.commit()
 
     monkeypatch.setenv('ADMIN_USERNAME', 'admin')
@@ -231,8 +237,8 @@ def test_admin_table_shows_full_datetime_in_kst_not_utc(client, app, monkeypatch
     # /admin/data/access 가 따로 담당한다(사용자 재지적으로 탭별 분리).
     body = client.get('/admin/data/access').get_json()
     times = [r['time'] for g in body['data']['groups'] for r in g['rows']]
-    assert '2026-09-11 04:30:00' in times, 'UTC 19:30 은 KST(UTC+9)로 다음날 04:30 이어야 한다'
-    assert '2026-09-10 19:30:00' not in times, 'UTC 그대로 보이면 안 된다'
+    assert f'{kst_day} 04:30:00' in times, 'UTC 19:30 은 KST(UTC+9)로 다음날 04:30 이어야 한다'
+    assert f'{utc_day} 19:30:00' not in times, 'UTC 그대로 보이면 안 된다'
 
 
 def test_admin_data_access_route_is_never_cached(app, client, monkeypatch):

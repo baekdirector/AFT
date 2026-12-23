@@ -4,13 +4,16 @@
 이 엔드포인트는 외부 사이트로 요청을 내보낸다. 공개되면 남용될 수 있으므로
 인증을 특히 촘촘히 본다.
 """
+from datetime import timedelta
+
 import pytest
 
 from db import add_boat_instance, db
 from models import Boat, Snapshot
 from services.watch_service import add_watch, upsert_subscriber
+from timeutil import kst_today
 
-DATE = '2026-12-05'
+DATE = (kst_today() + timedelta(days=30)).isoformat()      # 항상 미래(고정 날짜는 언젠가 지난다)
 TOKEN = 'test-scrape-token-abc123'
 
 

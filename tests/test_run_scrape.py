@@ -6,6 +6,7 @@
 나머지가 계속되는지를 본다.
 """
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -19,8 +20,11 @@ from models import Notification, Snapshot, Watch, WatchCheckLog
 from scheduler import run_scrape
 from services.notify import webpush
 from services.watch_service import add_watch, upsert_subscriber
+from timeutil import kst_today
 
-DATE = '2026-12-05'      # 넉넉히 미래. 지난 날짜 정리에 걸리면 안 된다.
+# 항상 미래여야 한다(지난 날짜 정리에 걸리면 안 된다). 고정 날짜를 적어두면 그날이 지난 뒤
+# 코드와 무관하게 실패하므로 오늘 기준으로 계산한다.
+DATE = (kst_today() + timedelta(days=30)).isoformat()
 
 
 def entry(ship, status, available=None):
