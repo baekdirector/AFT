@@ -48,8 +48,10 @@ def test_broken_excel_explains_what_to_do(client):
     assert Boat.query.count() == before
 
 
-def test_build_time_is_not_on_the_boat_list(client):
-    assert 'build-stamp' not in client.get('/').get_data(as_text=True)
+def test_boat_list_shows_when_this_version_was_deployed(client):
+    """첫 화면에서 지금 보는 것이 최신 배포인지 바로 확인할 수 있어야 한다."""
+    from build_info import build_time_kst
+    assert f'배포 {build_time_kst()[:16]}' in client.get('/').get_data(as_text=True)
 
 
 def test_this_year_also_lists_next_years_plans_but_not_in_the_total(app):

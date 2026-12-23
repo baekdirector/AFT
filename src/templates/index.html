@@ -17,6 +17,7 @@
         <button type="button" class="ib more" id="more-btn" aria-label="더보기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></button>
         <button type="button" class="add open-register-modal"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>배 등록</button>
       </div>
+      <p class="built">배포 {{ build_time[:16] }}</p>
       <div id="portChips" class="chips ports" role="group" aria-label="항구로 좁히기" hidden></div>
       <div id="shipTableBody">
         {# 스크립트가 뜨기 전에도 목록이 보이게 서버가 같은 모양으로 먼저 그려 둔다(renderBoats 와 같은 마크업). #}
@@ -125,6 +126,7 @@
 .panel { position: relative; z-index: 1; background: #fff; border-radius: 26px 26px 0 0; margin-top: -26px; padding: 24px 16px 28px; min-height: 60vh; }
 .ph { display: flex; align-items: center; gap: 4px; padding: 0 4px; } .ph .h1 { flex: 1; }
 .ph .more { color: var(--sub); }
+.built { margin: 2px 4px 0; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .add { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 15px 0 11px; border-radius: 14px; background: var(--ac); color: #fff; font-weight: 600; font-size: 15px; white-space: nowrap; }
 .add svg.i { width: 20px; height: 20px; stroke-width: 2.2; }
 .ports { margin: 16px -16px 0; padding: 0 16px; }
