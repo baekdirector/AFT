@@ -36,7 +36,7 @@ class GraphPageParser:
     _FLOW_PERCENT_RE = re.compile(r'(\d+)\s*%')
     #: label(예: "간조 03:12\n(339) ▼-380") 안의 cm값·증감을 뽑는다 - 카드
     #: 행(만조/간조 표)과 조위 곡선 보간(앵커 좌표) 양쪽에 필요하다.
-    _TIDE_LEVEL_DELTA_RE = re.compile(r'\((\d+)\)\s*([▲▼])([+-]?\d+)')
+    _TIDE_LEVEL_DELTA_RE = re.compile(r'\((-?\d+)\)\s*([▲▼])([+-]?\d+)')
 
     @staticmethod
     def _time_to_minutes(time_str: str) -> Optional[int]:
@@ -189,7 +189,7 @@ class DailyPageParser:
     # 그 사이에 공백을 넣어 "20( 일 )"처럼 되므로, 괄호 안쪽 공백도 허용해야
     # 일요일 행에서 요일이 빈 문자열로 사라지지 않는다(실측 fixture로 발견).
     _WEEK_CELL_RE = re.compile(r'(\d{1,2})\s*\(\s*([일월화수목금토])\s*\)')
-    _EVENT_CELL_RE = re.compile(r'(\d{1,2}:\d{2})\s*\(\s*(\d+)\s*\)\s*([▲▼])([+-]?\d+)')
+    _EVENT_CELL_RE = re.compile(r'(\d{1,2}:\d{2})\s*\(\s*(-?\d+)\s*\)\s*([▲▼])([+-]?\d+)')
     _DETAIL_LINK_RE = re.compile(r'/graph/(\d{4})-(\d{1,2})-(\d{1,2})')
 
     def __init__(self, html: str):

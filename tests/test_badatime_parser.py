@@ -209,3 +209,13 @@ def test_daily_page_parser_survives_missing_rows_gracefully():
     from services.badatime_parser import DailyPageParser
 
     assert DailyPageParser('<html><body>내용 없음</body></html>').parse() == []
+
+
+def test_low_tide_below_zero_is_read():
+    """물이 많이 빠지는 날은 간조 수위가 0 아래다(실측: 돌산항 '간조 04:28 (-19) ▼-306')."""
+    from services.badatime_parser import DailyPageParser, GraphPageParser
+
+    level = GraphPageParser._TIDE_LEVEL_DELTA_RE.search('간조 04:28\n(-19) ▼-306')
+    assert [int(level.group(1)), int(level.group(3))] == [-19, -306]
+    cell = DailyPageParser._EVENT_CELL_RE.search('04:28 (-19) ▼-306')
+    assert cell.groups() == ('04:28', '-19', '▼', '-306')
