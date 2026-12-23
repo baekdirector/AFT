@@ -206,16 +206,16 @@
   .port-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
   .port-modal-head h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.7px; }
   .port-modal-close { flex: none; border: none; background: oklch(0.955 0.006 240); width: 32px; height: 32px; border-radius: 10px; font-size: 13px; color: oklch(0.44 0.02 250); cursor: pointer; }
-  .port-modal-fields { display: grid; gap: 11px; }
-  .port-modal-fields label { display: grid; gap: 5px; }
+  .port-modal-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .port-modal-fields label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
   .port-modal-fields .lbl { font-size: 12px; font-weight: 720; color: oklch(0.44 0.02 250); }
   .port-modal-fields .req { color: oklch(0.58 0.17 25); }
   .port-modal-fields input {
-    height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid oklch(0.91 0.008 240); background: #fff;
+    width: 100%; min-width: 0; box-sizing: border-box; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid oklch(0.91 0.008 240); background: #fff;
     font-size: 14px; font-weight: 600; outline: none; font-family: inherit;
   }
   .port-modal-fields input:focus { border-color: oklch(0.55 0.12 248); }
-  .port-modal-fields .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .port-modal-fields .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .port-modal-error {
     font-size: 12.5px; font-weight: 660; color: oklch(0.5 0.17 25); background: oklch(0.96 0.03 25); padding: 10px 13px;
     border-radius: 11px;
@@ -575,7 +575,7 @@
       <div class="port-modal-box">
         <div class="port-modal-head">
           <h2>새 항구 추가</h2>
-          <button type="button" class="port-modal-close" id="port-modal-close">✕</button>
+          <button type="button" class="port-modal-close" id="port-modal-close" aria-label="닫기">✕</button>
         </div>
         <div class="port-modal-fields">
           <label>
@@ -941,14 +941,20 @@
     const lonInput = document.getElementById('port-add-lon');
     const errorEl = document.getElementById('port-add-error');
 
+    let releaseDialog = null;
     function openModal() {
       regionInput.value = activeRegion === '전체' ? '' : activeRegion;
       nameInput.value = ''; latInput.value = ''; lonInput.value = '';
       errorEl.hidden = true;
       modal.hidden = false;
-      setTimeout(() => regionInput.focus(), 30);
+      releaseDialog = aftOpenDialog(modal.querySelector('.port-modal-box'), {
+        label: '새 항구 추가', onClose: closeModal, initialFocus: regionInput,
+      });
     }
-    function closeModal() { modal.hidden = true; }
+    function closeModal() {
+      modal.hidden = true;
+      if (releaseDialog) { releaseDialog(); releaseDialog = null; }
+    }
 
     addBtn.addEventListener('click', openModal);
     closeBtn.addEventListener('click', closeModal);
@@ -1215,16 +1221,17 @@
       overlay.appendChild(box);
       document.body.appendChild(overlay);
 
-      function close(result) { overlay.remove(); resolve(result); }
+      let release = null;
+      function close(result) { overlay.remove(); release(); resolve(result); }
       clearBtn.addEventListener('click', () => close(''));
       cancelBtn.addEventListener('click', () => close(null));
       saveBtn.addEventListener('click', () => close(input.value));
       overlay.addEventListener('click', (e) => { if (e.target === overlay) close(null); });
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); close(input.value); }
-        if (e.key === 'Escape') { e.preventDefault(); close(null); }
       });
-      setTimeout(() => { input.focus(); input.select(); }, 50);
+      release = aftOpenDialog(box, { label: '기기 별명', onClose: () => close(null), initialFocus: input });
+      input.select();
     });
   }
 

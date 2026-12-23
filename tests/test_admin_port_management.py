@@ -136,9 +136,9 @@ def test_create_port_route_adds_port_and_is_visible_on_register_page(client, mon
     # 핵심 검증 포인트). tojson이 유니코드를 \uXXXX로 이스케이프하므로 원문
     # 부분문자열 검사 대신 실제로 JSON을 파싱해서 확인한다(브라우저가 하는
     # 것과 동일).
-    register_html = client.get('/register').get_data(as_text=True)
+    register_html = client.get('/').get_data(as_text=True)
     m = re.search(r'const cityPortMapping = (.+?);', register_html)
-    assert m, 'register.html에서 cityPortMapping을 찾지 못함'
+    assert m, '배 목록 화면에서 cityPortMapping을 찾지 못함'
     mapping = json.loads(m.group(1))
     assert '새로운항구' in mapping.get('테스트지역', [])
 

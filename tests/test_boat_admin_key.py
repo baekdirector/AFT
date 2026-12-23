@@ -19,7 +19,7 @@ def _csrf_token(client, path):
 
 def test_register_without_admin_key_is_rejected(client, app):
     rv = client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '무단등록호',
         'url': 'https://example.com/ship',
         'city': '인천',
@@ -35,7 +35,7 @@ def test_register_without_admin_key_is_rejected(client, app):
 
 def test_register_with_wrong_admin_key_is_rejected(client, app):
     rv = client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '틀린키등록호',
         'url': 'https://example.com/ship',
         'city': '인천',
@@ -52,7 +52,7 @@ def test_register_with_wrong_admin_key_is_rejected(client, app):
 
 def test_register_with_correct_admin_key_succeeds(client, app):
     rv = client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '정상키등록호',
         'url': 'https://example.com/ship',
         'city': '인천',
@@ -176,7 +176,7 @@ _AJAX_HEADERS = {'X-Requested-With': 'XMLHttpRequest'}
 
 def test_register_ajax_without_admin_key_returns_json_403(client, app):
     rv = client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': 'AJAX무단등록호', 'url': 'https://example.com/ajax',
         'city': '인천', 'port': '남항(인천항)', 'note': '',
     }, headers=_AJAX_HEADERS)
@@ -190,7 +190,7 @@ def test_register_ajax_without_admin_key_returns_json_403(client, app):
 
 def test_register_ajax_with_correct_admin_key_returns_json_success(client, app):
     rv = client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': 'AJAX정상등록호', 'url': 'https://example.com/ajax2',
         'city': '인천', 'port': '남항(인천항)', 'note': '',
         'admin_key': BOAT_ADMIN_KEY,
@@ -251,7 +251,7 @@ def test_edit_ajax_without_admin_key_is_rejected(client, app):
         boat_id = boat.id
 
     rv = client.post(f'/edit/{boat_id}', data={
-        'csrf_token': _csrf_token(client, f'/edit/{boat_id}'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '수정게이트대상호', 'url': 'https://example.com/edit-gate',
         'city': '인천', 'port': '연안부두', 'note': '',
     }, headers=_AJAX_HEADERS)
@@ -271,7 +271,7 @@ def test_edit_ajax_with_correct_admin_key_succeeds(client, app):
         boat_id = boat.id
 
     rv = client.post(f'/edit/{boat_id}', data={
-        'csrf_token': _csrf_token(client, f'/edit/{boat_id}'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '수정게이트성공호', 'url': 'https://example.com/edit-gate2',
         'city': '인천', 'port': '연안부두', 'note': '',
         'admin_key': BOAT_ADMIN_KEY,
@@ -293,7 +293,7 @@ def test_register_rejects_duplicate_url(client, app):
                           city='인천', port='남항(인천항)', note='', is_shared=False)
 
     rv = client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '따라쓴호', 'url': 'https://example.com/dup',
         'city': '인천', 'port': '남항(인천항)', 'note': '',
         'admin_key': BOAT_ADMIN_KEY,
@@ -318,7 +318,7 @@ def test_edit_rejects_url_that_collides_with_another_boat(client, app):
         boat_b_id = boat_b.id
 
     rv = client.post(f'/edit/{boat_b_id}', data={
-        'csrf_token': _csrf_token(client, f'/edit/{boat_b_id}'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '내배호', 'url': 'https://example.com/taken',
         'city': '인천', 'port': '남항(인천항)', 'note': '',
         'admin_key': BOAT_ADMIN_KEY,
@@ -340,7 +340,7 @@ def test_edit_keeps_its_own_url_without_triggering_duplicate_check(client, app):
         boat_id = boat.id
 
     rv = client.post(f'/edit/{boat_id}', data={
-        'csrf_token': _csrf_token(client, f'/edit/{boat_id}'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '제자리호', 'url': 'https://example.com/same',
         'city': '인천', 'port': '연안부두', 'note': '',
         'admin_key': BOAT_ADMIN_KEY,

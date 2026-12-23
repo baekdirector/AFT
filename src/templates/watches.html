@@ -119,8 +119,8 @@
 <style>
 :root {
   --ink: oklch(0.24 0.02 255);
-  --ink-soft: oklch(0.55 0.015 255);
-  --ink-softer: oklch(0.66 0.012 255);
+  --ink-soft: oklch(0.45 0.02 255);
+  --ink-softer: oklch(0.5 0.016 255);
   --line: oklch(0.92 0.008 250);
   --line-soft: oklch(0.94 0.006 250);
   --bg-soft: oklch(0.965 0.006 250);
@@ -274,7 +274,7 @@
 .watch-date-group:last-child { margin-bottom: 0; }
 .watch-date-group-header { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
 .watch-date-group-label { font-size: 13px; font-weight: 780; letter-spacing: -0.4px; color: var(--ink); }
-.watch-date-group-count { font-size: 11.5px; font-weight: 680; color: oklch(0.56 0.015 250); }
+.watch-date-group-count { font-size: 11.5px; font-weight: 680; color: oklch(0.5 0.015 250); }
 .watch-date-group-rule { flex: 1; height: 1px; background: oklch(0.94 0.006 240); }
 .watch-table {
   background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
@@ -315,18 +315,18 @@
 .watch-row-status-none, .watch-row-status-unknown { background: oklch(0.78 0.008 250); }
 .watch-row-seat {
   flex: none; font-size: 11px; font-weight: 740; padding: 4px 9px; border-radius: 99px; white-space: nowrap;
-  background: oklch(0.945 0.006 240); color: oklch(0.52 0.015 250);
+  background: oklch(0.945 0.006 240); color: oklch(0.5 0.015 250);
 }
 .watch-row-seat-open, .watch-row-seat-soon { background: oklch(0.58 0.13 158); color: #fff; }
 .watch-row-link {
-  display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 11px;
-  border-radius: 9px; background: oklch(0.955 0.02 248); font-size: 11.5px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 11px;
+  border-radius: 10px; background: oklch(0.955 0.02 248); font-size: 11.5px; font-weight: 700;
   color: oklch(0.42 0.12 248); white-space: nowrap; flex: none;
 }
 .watch-row-link:hover { background: oklch(0.92 0.04 248); }
 .watch-row-link.is-disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 .watch-row-remove {
-  flex: none; height: 32px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--line); background: #fff;
+  flex: none; height: 40px; min-width: 44px; margin-left: 4px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--line); background: #fff;
   font-size: 11.5px; font-weight: 660; color: oklch(0.5 0.02 250); cursor: pointer; white-space: nowrap;
 }
 .watch-row-remove:hover { border-color: oklch(0.8 0.02 240); }
@@ -345,7 +345,7 @@
 @media (max-width: 480px) {
   .watch-row { grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 6px; padding: 9px 12px; }
   .watch-row-seat { padding: 3px 7px; font-size: 10px; }
-  .watch-row-link, .watch-row-remove { height: 29px; padding: 0 8px; font-size: 10.5px; }
+  .watch-row-link, .watch-row-remove { height: 40px; padding: 0 8px; font-size: 11px; }
 }
 
 /* 빈 상태 */
@@ -772,10 +772,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     async function removeMany(items, buttons) {
-      if (!items.length) return;
+      if (!items.length) return false;
       if (!endpoint) {
         showToast('알림 구독 정보를 찾지 못했습니다. "알림 켜기"를 다시 눌러주세요.', { type: 'error' });
-        return;
+        return false;
       }
       (buttons || []).forEach(setButtonLoading);
       try {
@@ -800,15 +800,43 @@ document.addEventListener('DOMContentLoaded', function () {
         if (failedCount > 0) {
           showToast(`${failedCount}건은 해제하지 못했습니다. 잠시 후 다시 시도해주세요.`, { type: 'error' });
         }
+        return failedCount === 0;
       } catch (e) {
         console.warn('알림 해제 실패', e);
         showToast('알림 해제 중 오류가 발생했습니다. 네트워크 상태를 확인하고 다시 시도해주세요.', { type: 'error' });
         (buttons || []).forEach(clearButtonLoading);
+        return false;
       }
     }
 
+    // 한 건 해제는 묻지 않고 바로 하되, 무엇을 껐는지 알리고 되돌릴 수 있게 한다.
+    // 작은 버튼이 "예약 →" 바로 옆이라 잘못 누르기 쉬운데, 예전엔 줄이 그냥 사라져서
+    // 어느 배를 껐는지도 알 수 없었다.
     async function remove(w, btn) {
-      await removeMany([w], [btn]);
+      const ok = await removeMany([w], [btn]);
+      if (!ok) return;
+      showToast(`${shipLabel(w.ship_name, w.boat_name)} 알림을 해제했어요`, {
+        action: { label: '되돌리기', onClick: () => undoRemove(w) },
+      });
+    }
+
+    async function undoRemove(w) {
+      const name = shipLabel(w.ship_name, w.boat_name);
+      try {
+        const resp = await fetch('/api/watches', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint, boat_id: w.boat_id, ship_name: w.ship_name, target_date: w.target_date }),
+        });
+        const body = await resp.json();
+        if (!resp.ok) throw new Error(body.error);
+        watches = body.watches || watches;
+        limit = body.limit || limit;
+        renderAll();
+        showToast(`${name} 알림을 다시 켰어요`, { type: 'success' });
+      } catch (e) {
+        showToast(`${name} 알림을 되돌리지 못했습니다. ${e && e.message ? e.message : '예약현황 화면에서 다시 켜주세요.'}`, { type: 'error' });
+      }
     }
 
     // 체크박스 선택 상태(감시 key = boat_id+ship_name+target_date 조합)
@@ -986,6 +1014,7 @@ document.addEventListener('DOMContentLoaded', function () {
           removeBtn.type = 'button';
           removeBtn.className = 'watch-row-remove';
           removeBtn.textContent = '해제';
+          removeBtn.setAttribute('aria-label', shipLabel(w.ship_name, w.boat_name) + ' 알림 해제');
           removeBtn.addEventListener('click', () => remove(w, removeBtn));
           row.appendChild(removeBtn);
 

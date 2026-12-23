@@ -95,7 +95,7 @@
         <select id="regionFilter" class="visually-hidden" aria-hidden="true" tabindex="-1"></select>
 
         <div class="filter-row">
-          <select id="portFilter" class="port-select">
+          <select id="portFilter" aria-label="항구" data-dd-empty>
             <option value="">전체 항구</option>
           </select>
           <button type="button" class="btn-reset" onclick="resetFilters()">초기화</button>
@@ -215,14 +215,14 @@
         {{ form.csrf_token }}
         <input type="hidden" id="boat-id" name="boat_id" value="">
         <div class="modal-form-grid">
-          <label class="modal-field">
-            <span class="modal-field-label">지역 <span class="required">*</span></span>
-            <select id="register-city" name="city" required></select>
-          </label>
-          <label class="modal-field">
-            <span class="modal-field-label">항구 <span class="required">*</span></span>
-            <select id="register-port" name="port" required></select>
-          </label>
+          <div class="modal-field">
+            <label class="modal-field-label" for="register-city">지역 <span class="required">*</span></label>
+            <select id="register-city" name="city"></select>
+          </div>
+          <div class="modal-field">
+            <label class="modal-field-label" for="register-port">항구 <span class="required">*</span></label>
+            <select id="register-port" name="port"></select>
+          </div>
           <label class="modal-field">
             <span class="modal-field-label">선박명 <span class="required">*</span></span>
             <input id="register-name" name="name" type="text" placeholder="예: 블루미르호" required>
@@ -274,11 +274,12 @@
   </div>
 </div>
 
+{% include '_dropdown.html' %}
 <style>
 :root {
   --ink: oklch(0.24 0.02 255);
-  --ink-soft: oklch(0.55 0.015 255);
-  --ink-softer: oklch(0.66 0.012 255);
+  --ink-soft: oklch(0.45 0.02 255);
+  --ink-softer: oklch(0.5 0.016 255);
   --line: oklch(0.92 0.008 250);
   --line-soft: oklch(0.94 0.006 250);
   --bg-soft: oklch(0.965 0.006 250);
@@ -425,19 +426,17 @@
 }
 .region-chip.active { border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
 .region-chip .chip-count {
-  font-size: 11px; font-weight: 700; background: oklch(0.95 0.008 250); color: oklch(0.55 0.015 255); padding: 1px 7px; border-radius: 99px;
+  font-size: 11px; font-weight: 700; background: oklch(0.95 0.008 250); color: oklch(0.5 0.015 255); padding: 1px 7px; border-radius: 99px;
 }
 .region-chip.active .chip-count { background: oklch(1 0 0 / 0.22); color: #fff; font-weight: 750; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 10px; border-top: 1px solid var(--line-soft); margin-top: 8px; }
-.port-select {
-  height: 38px; padding: 0 32px 0 12px; border-radius: 11px; border: 1px solid var(--line); background: #fff;
-  font-size: 13.5px; font-weight: 600; color: oklch(0.32 0.02 255); cursor: pointer; outline: none; max-width: 200px;
-  appearance: none;
-  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12"><path d="M3 5l3 3 3-3z" fill="%23374151"/></svg>');
-  background-repeat: no-repeat; background-position: right 10px center;
-}
+/* 필터 줄의 항구 드롭다운은 옆 "초기화" 버튼과 높이를 맞춘다. */
+.filter-row .dd-wrap { width: 170px; }
+.filter-row .dd-btn { height: 38px; padding: 0 12px; border-radius: 11px; font-size: 13.5px; font-weight: 600; }
+.modal-field .dd-btn { height: 48px; font-size: 15px; font-weight: 600; }
+.modal-field .dd-list { max-height: 240px; }
 .btn-reset {
   height: 38px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: #fff;
   font-size: 13px; font-weight: 650; color: oklch(0.5 0.02 255); cursor: pointer;
@@ -447,7 +446,7 @@
 .view-toggle { display: flex; gap: 3px; padding: 3px; background: oklch(0.94 0.008 250); border-radius: 11px; }
 .view-toggle-btn {
   height: 32px; padding: 0 14px; border-radius: 9px; border: none; font-size: 12.5px; font-weight: 700; cursor: pointer;
-  white-space: nowrap; background: transparent; color: oklch(0.55 0.015 255); transition: all 0.15s;
+  white-space: nowrap; background: transparent; color: oklch(0.5 0.015 255); transition: all 0.15s;
 }
 .view-toggle-btn.active { background: #fff; color: oklch(0.3 0.02 255); box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.14); }
 
@@ -670,7 +669,8 @@
   flex: 2; background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225)); color: #fff;
   box-shadow: 0 8px 22px oklch(0.55 0.14 245 / 0.32);
 }
-.modal-btn-submit:disabled { background: oklch(0.85 0.01 250); box-shadow: none; cursor: not-allowed; color: oklch(0.55 0.015 255); }
+.modal-btn-submit.danger { background: linear-gradient(145deg, oklch(0.56 0.19 25), oklch(0.48 0.17 22)); box-shadow: none; }
+.modal-btn-submit:disabled { background: oklch(0.85 0.01 250); box-shadow: none; cursor: not-allowed; color: oklch(0.5 0.015 255); }
 
 /* 확인문자 입력/확인/알림 팝업 - 크롬 기본 prompt/confirm/alert 대신 같은
    모달 디자인으로 통일한다. .modal-panel 재사용, 폭만 좁게. */
@@ -707,6 +707,7 @@ let filteredShips = [];
 
 // 페이지 로드시 초기화
 document.addEventListener('DOMContentLoaded', function() {
+    enhanceSelect(document.getElementById('portFilter'));
     initializeData();
     initializeEventListeners();
     initializeRegisterModal();
@@ -985,7 +986,9 @@ function filterShips() {
 function resetFilters() {
     document.getElementById('searchInput').value = '';
     document.getElementById('regionFilter').value = '';
-    document.getElementById('portFilter').value = '';
+    // 지역 필터가 항구 목록을 그 지역 것으로 좁혀 두므로, 초기화하면 전체 항구로 되돌린다.
+    updateFilters();
+    document.getElementById('portFilter').ddRefresh();
     filterShips();
     syncRegionChipActive();
 }
@@ -1109,7 +1112,7 @@ function initializeShipNoteToggles() {
 // 반환값은 Promise: alert -> undefined, confirm -> boolean, 키입력 ->
 // 문자열|null(취소).
 // ------------------------------------------------------------------
-function appDialog({ title, message, withInput = false, confirmText = '확인', cancelText = '취소', showCancel = true }) {
+function appDialog({ title, message, withInput = false, confirmText = '확인', cancelText = '취소', showCancel = true, danger = false }) {
     return new Promise((resolve) => {
         const overlay = document.createElement('div');
         overlay.className = 'modal-overlay active';
@@ -1120,10 +1123,10 @@ function appDialog({ title, message, withInput = false, confirmText = '확인', 
                     <button type="button" class="modal-close" aria-label="닫기">×</button>
                 </div>
                 ${message ? `<p class="app-dialog-message"></p>` : ''}
-                ${withInput ? `<label class="modal-field"><input type="password" class="app-dialog-input" placeholder="확인 문자" autocomplete="off"></label>` : ''}
+                ${withInput ? `<label class="modal-field"><input type="password" class="app-dialog-input" aria-label="확인 문자" placeholder="확인 문자" autocomplete="off"></label>` : ''}
                 <div class="modal-actions">
                     ${showCancel ? `<button type="button" class="modal-btn modal-btn-cancel app-dialog-cancel">${cancelText}</button>` : ''}
-                    <button type="button" class="modal-btn modal-btn-submit app-dialog-confirm">${confirmText}</button>
+                    <button type="button" class="modal-btn modal-btn-submit${danger ? ' danger' : ''} app-dialog-confirm">${confirmText}</button>
                 </div>
             </div>
         `;
@@ -1136,7 +1139,13 @@ function appDialog({ title, message, withInput = false, confirmText = '확인', 
         const input = overlay.querySelector('.app-dialog-input');
         const emptyResult = withInput ? null : false;
 
-        const cleanup = (result) => { overlay.remove(); resolve(result); };
+        const confirmBtn = overlay.querySelector('.app-dialog-confirm');
+        const release = aftOpenDialog(overlay.querySelector('.app-dialog-panel'), {
+            onClose: () => cleanup(emptyResult),
+            // 삭제처럼 되돌릴 수 없는 확인은 Enter 한 번에 실행되지 않게 취소에 먼저 선다.
+            initialFocus: input || (danger ? overlay.querySelector('.app-dialog-cancel') : confirmBtn),
+        });
+        const cleanup = (result) => { overlay.remove(); release(); resolve(result); };
         overlay.querySelector('.modal-close')?.addEventListener('click', () => cleanup(emptyResult));
         overlay.querySelector('.app-dialog-cancel')?.addEventListener('click', () => cleanup(emptyResult));
         overlay.querySelector('.app-dialog-confirm').addEventListener('click', () => {
@@ -1145,7 +1154,6 @@ function appDialog({ title, message, withInput = false, confirmText = '확인', 
         overlay.addEventListener('click', (e) => { if (e.target === overlay) cleanup(emptyResult); });
 
         if (input) {
-            setTimeout(() => input.focus(), 50);
             input.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') { e.preventDefault(); overlay.querySelector('.app-dialog-confirm').click(); }
             });
@@ -1170,8 +1178,8 @@ function hidePageLoading() {
 function appAlert(message, title = '알림') {
     return appDialog({ title, message, showCancel: false, confirmText: '확인' });
 }
-function appConfirm(message, title = '확인') {
-    return appDialog({ title, message, confirmText: '확인', cancelText: '취소' });
+function appConfirm(message, title = '확인', opts = {}) {
+    return appDialog({ title, message, confirmText: '확인', cancelText: '취소', ...opts });
 }
 function appPromptKey(message) {
     return appDialog({ title: '확인 문자 입력', message, withInput: true, confirmText: '확인', cancelText: '취소' });
@@ -1304,7 +1312,14 @@ function initializeEventListeners() {
                 return;
             }
 
-            const ok = await appConfirm(`선택한 ${checked.length}개의 배를 삭제하시겠습니까?\n삭제하면 복구할 수 없습니다.`, '배 삭제');
+            // 몇 척인지만이 아니라 어느 배인지 보여준다 - 잘못 체크한 배를 여기서 알아챌 수 있어야 한다.
+            const names = checked.map(c => c.closest('.ship-row').getAttribute('data-name'));
+            const shown = names.slice(0, 5).map(n => '· ' + n).join('\n');
+            const rest = names.length > 5 ? `\n외 ${names.length - 5}척` : '';
+            const ok = await appConfirm(
+                `아래 배를 목록에서 삭제합니다. 삭제하면 되돌릴 수 없어요.\n\n${shown}${rest}`,
+                `배 ${names.length}척 삭제`,
+                { confirmText: `${names.length}척 삭제`, danger: true });
             if (!ok) return;
 
             const key = await verifyAdminKey('배 삭제를 위해 확인 문자를 입력하세요.');
@@ -1395,8 +1410,8 @@ function initializeRegisterModal() {
             pendingAdminKey = key;
             isEditMode = false;
             setModalMode('register');
-            overlay.classList.add('active');
             resetForm();
+            openModal();
         });
     });
 
@@ -1415,9 +1430,20 @@ function initializeRegisterModal() {
         }
     }
 
-    // 닫기
+    // 열기/닫기. aria-hidden 을 같이 바꾸지 않으면 열려 있어도 화면낭독기에는 없는 창이 된다.
+    let releaseDialog = null;
+    function openModal(){
+        overlay.classList.add('active');
+        overlay.setAttribute('aria-hidden', 'false');
+        releaseDialog = aftOpenDialog(overlay.querySelector('.modal-panel'), {
+            onClose: closeModal,
+            initialFocus: document.getElementById('register-city-dd-btn'),
+        });
+    }
     function closeModal(){
+        if (releaseDialog) { releaseDialog(); releaseDialog = null; }
         overlay.classList.remove('active');
+        overlay.setAttribute('aria-hidden', 'true');
         resetForm();
         isEditMode = false;
         pendingAdminKey = null;
@@ -1426,6 +1452,7 @@ function initializeRegisterModal() {
     function resetForm(){
         registerForm?.reset();
         citySelect.value = '';
+        citySelect.ddRefresh();
         portSelect.innerHTML = '<option value="">항구를 선택하세요</option>';
         if (portCustomWrap) portCustomWrap.style.display = 'none';
         if (portCustomInput) portCustomInput.value = '';
@@ -1456,6 +1483,9 @@ function initializeRegisterModal() {
             ports.map(p=>`<option value="${p}">${p}</option>`).join('') +
             `<option value="${CUSTOM_PORT_VALUE}">+ 새 항구 직접 입력</option>`;
     }
+
+    enhanceSelect(citySelect);
+    enhanceSelect(portSelect);
 
     // 도시 변경 시 항구 채우기
     citySelect?.addEventListener('change', function(){
@@ -1562,6 +1592,7 @@ function initializeRegisterModal() {
 
         // 폼 필드 채우기
         citySelect.value = region;
+        citySelect.ddRefresh();
 
         // 항구 옵션 채우기. 이 배의 기존 항구는 city_port_map 이 이미 지역
         // 목록에 합쳐서 내려주므로(서버 로직) 별도 처리 없이 그대로 선택된다.
@@ -1570,13 +1601,14 @@ function initializeRegisterModal() {
         if (portCustomWrap) portCustomWrap.style.display = 'none';
         if (portCustomInput) portCustomInput.value = '';
         portSelect.value = port;
+        portSelect.ddRefresh();
 
         nameInput.value = name;
         urlInput.value = url;
         noteInput.value = note || '';
 
         validateForm();
-        overlay.classList.add('active');
+        openModal();
     };
 }
 

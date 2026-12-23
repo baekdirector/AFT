@@ -19,9 +19,6 @@ TRACKED_ENDPOINTS = {
     'views.status',
     'views.watches',
     'views.weather',
-    'views.map_page',
-    'views.register',
-    'views.edit_boat',
 }
 
 _TABLET_RE = re.compile(r'iPad|Tablet|Nexus 7|Nexus 9|Nexus 10|KFAPWI', re.IGNORECASE)

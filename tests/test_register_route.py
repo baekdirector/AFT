@@ -21,7 +21,7 @@ def _csrf_token(client, path):
 def test_register_accepts_port_not_in_city_port_mapping(client, app):
     """지역은 유효하지만 사전 등록되지 않은 항구도 등록이 성공해야 한다."""
     rv = client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '테스트호',
         'url': 'https://example.com/ship',
         'city': '인천',
@@ -44,7 +44,7 @@ def test_newly_registered_port_appears_on_home_page_for_future_registrations(cli
     별도 테이블 없이, 다음 등록 화면에서 바로 선택지로 나타나게 하는 방식이다.
     """
     client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '테스트호2',
         'url': 'https://example.com/ship2',
         'city': '인천',
@@ -66,13 +66,13 @@ def test_register_same_name_different_url_succeeds(client, app):
     본문에서 '오류' 문자열을 찾는 건 못 믿는다 - 성공 시 /register 에 남지
     않고 홈으로 리다이렉트되는지, 그리고 실제 DB 상태로 확인한다.)"""
     client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '동명이배호', 'url': 'https://example-a.sunsang24.com/ship/schedule_fleet',
         'city': '화성', 'port': '전곡항', 'note': '', 'admin_key': 'aft-kbss',
     })
 
     rv = client.post('/register', data={
-        'csrf_token': _csrf_token(client, '/register'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '동명이배호', 'url': 'https://example-b.sunsang24.com/ship/schedule_fleet',
         'city': '여수', 'port': '종포항', 'note': '', 'admin_key': 'aft-kbss',
     }, follow_redirects=True)
@@ -96,9 +96,9 @@ def test_register_same_url_twice_shows_friendly_message_not_raw_sql(client, app)
         'name': '중복테스트호', 'url': 'https://example.com/dup',
         'city': '인천', 'port': '남항(인천항)', 'note': '', 'admin_key': 'aft-kbss',
     }
-    client.post('/register', data=dict(payload, csrf_token=_csrf_token(client, '/register')))
+    client.post('/register', data=dict(payload, csrf_token=_csrf_token(client, '/')))
 
-    rv = client.post('/register', data=dict(payload, csrf_token=_csrf_token(client, '/register')),
+    rv = client.post('/register', data=dict(payload, csrf_token=_csrf_token(client, '/')),
                       follow_redirects=True)
 
     assert rv.status_code == 200
@@ -117,7 +117,7 @@ def test_edit_also_accepts_port_not_in_city_port_mapping(client, app):
         boat_id = boat.id
 
     rv = client.post(f'/edit/{boat_id}', data={
-        'csrf_token': _csrf_token(client, f'/edit/{boat_id}'),
+        'csrf_token': _csrf_token(client, '/'),
         'name': '수정대상호',
         'url': 'https://example.com/x',
         'city': '인천',

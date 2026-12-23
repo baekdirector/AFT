@@ -19,7 +19,10 @@
 // v7: pushsubscriptionchange 핸들러 추가(실측 버그 - 구독이 조용히
 // 회전/무효화돼도 서버에 알릴 방법이 없어 감시가 orphan됐다). 이 핸들러가
 // 실제로 등록되려면 설치된 기기의 서비스워커가 이 파일로 교체돼야 한다.
-const CACHE_VERSION = 'v7';
+// v8: 개발용 화면 /sea-temp-test 를 없애면서 PRECACHE_URLS 에서도 뺐다. 목록에 404 가
+// 하나라도 있으면 addAll 이 통째로 실패해 새 서비스워커가 아예 설치되지 않는다 -
+// 화면을 없앨 때는 이 목록도 같이 확인할 것. 오프라인 화면도 새 디자인으로 바뀌었다.
+const CACHE_VERSION = 'v8';
 const PRECACHE = `aft-precache-${CACHE_VERSION}`;
 const RUNTIME = `aft-runtime-${CACHE_VERSION}`;
 
@@ -28,7 +31,6 @@ const PRECACHE_URLS = [
   '/',
   '/status',
   '/weather',
-  '/sea-temp-test',
   '/offline',
   '/manifest.json'
 ];
@@ -80,7 +82,7 @@ self.addEventListener('fetch', event => {
   if (url.origin === self.location.origin) {
     // 캐시 우선은 "오프라인에서도 열리길 바라는 핵심 화면"(PRECACHE_URLS)과
     // 이미지/CSS/JS 같은 진짜 정적 자원에만 쓴다. 그 외 same-origin
-    // GET(예: /admin, /admin/data/*, /register, /edit/<id> - 사람·시점마다
+    // GET(예: /admin, /admin/data/* - 사람·시점마다
     // 내용이 달라지는 화면과 그 화면이 부르는 비-API fetch)은 네트워크를
     // 먼저 시도하고, 실패(오프라인)했을 때만 예전 캐시로 폴백한다 - "캐시
     // 우선"이 아니라 "네트워크 우선, 실패 시 캐시"라 늘 최신을 보여주면서도

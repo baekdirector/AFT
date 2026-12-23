@@ -35,9 +35,3 @@ class PortDataService:
                 mapping.setdefault(row.region, []).append(row.name)
             g.city_port_mapping = mapping
         return g.city_port_mapping
-
-    @staticmethod
-    def get_bada_port_ids() -> Dict[str, int]:
-        """항구별 바다타임 포트 ID"""
-        from config import BADA_PORT_IDS
-        return BADA_PORT_IDS

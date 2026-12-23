@@ -1,11 +1,22 @@
-{% extends 'base.html' %}
+{% extends 'base_design.html' %}
+{% block title %}오프라인 · AFT{% endblock %}
 {% block content %}
-<div style="padding:40px 0; text-align:center;">
-  <h1 style="font-size:32px; margin-bottom:16px;">오프라인 상태입니다</h1>
-  <p style="font-size:18px; line-height:1.6; max-width:520px; margin:0 auto 24px;">
-    네트워크 연결을 사용할 수 없어 최신 데이터를 가져오지 못했습니다.<br>
-    연결이 복구되면 자동으로 다시 시도하거나 페이지를 새로고침 해주세요.
-  </p>
-  <button onclick="location.href='/'" style="background:#0066cc; color:#fff; border:0; padding:12px 24px; font-size:18px; border-radius:8px; cursor:pointer;">홈으로 이동</button>
-</div>
+{% include '_notice_style.html' %}
+<main class="notice-page">
+  <div class="notice-card">
+    <h1>오프라인 상태입니다</h1>
+    <p>네트워크 연결을 사용할 수 없어 최신 데이터를 가져오지 못했습니다. 연결이 돌아오면 자동으로 다시 불러옵니다.</p>
+    <div class="notice-actions">
+      <a href="/" class="notice-btn">홈으로 이동</a>
+      <button type="button" class="notice-btn primary" onclick="location.reload()">다시 시도</button>
+    </div>
+  </div>
+</main>
+<script>
+// 서비스워커는 원래 열려던 주소 그대로 이 화면을 보여주므로, 새로고침만 하면 그 화면으로
+// 돌아간다. 주소가 /offline 인 경우(직접 연 경우)만 홈으로 보낸다.
+window.addEventListener('online', function () {
+  if (location.pathname === '/offline') location.replace('/'); else location.reload();
+});
+</script>
 {% endblock %}

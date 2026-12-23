@@ -1,0 +1,18 @@
+{# 오프라인/서버 오류 안내 화면 공용 스타일. 오프라인에서도 떠야 하므로 외부 파일 없이 인라인으로만 쓴다. #}
+<style>
+.notice-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 18px; }
+.notice-card {
+  width: min(100%, 440px); padding: 34px 26px 28px; border-radius: 22px; background: #fff; text-align: center;
+  border: 1px solid oklch(0.92 0.008 250);
+}
+.notice-card h1 { margin: 0 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -0.8px; word-break: keep-all; }
+.notice-card p { margin: 0 0 22px; font-size: 14.5px; line-height: 1.65; color: oklch(0.42 0.02 255); word-break: keep-all; }
+.notice-actions { display: flex; gap: 9px; }
+.notice-btn {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 14px;
+  border-radius: 14px; border: 1px solid oklch(0.9 0.008 250); background: #fff; color: oklch(0.38 0.02 255);
+  font-size: 14.5px; font-weight: 700; cursor: pointer;
+}
+.notice-btn.primary { border-color: transparent; background: linear-gradient(145deg, oklch(0.55 0.14 245), oklch(0.46 0.13 225)); color: #fff; }
+.notice-btn:focus-visible { outline: 2px solid oklch(0.55 0.14 245); outline-offset: 2px; }
+</style>

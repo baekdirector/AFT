@@ -207,47 +207,61 @@ def download_excel():
         headers={"Content-Disposition": "attachment;filename=boat_list.xlsx"}
     )
 
+# 입력값이 어디가 왜 틀렸는지 알려준다. 예전엔 "입력값을 확인해주세요" 한 줄이거나
+# (AJAX) 아무 말 없이 같은 화면만 다시 떠서(일반 전송) 무엇을 고쳐야 할지 알 수 없었다.
+_BOAT_FORM_ERRORS = {
+    'csrf_token': '화면을 연 지 오래되어 저장하지 못했습니다. 새로고침한 뒤 다시 시도해주세요.',
+    'city': '지역을 목록에서 선택해주세요.',
+    'port': '항구를 선택하거나 100자 이내로 입력해주세요.',
+    'name': '배 이름을 입력해주세요.',
+    'url': '예약 페이지 주소를 https:// 로 시작하는 전체 주소로 입력해주세요.',
+    'lat': '위도는 숫자로 입력해주세요. (예: 34.7305)',
+    'lon': '경도는 숫자로 입력해주세요. (예: 127.7388)',
+}
+
+
+def _boat_form_errors(form) -> dict:
+    """검증에 실패한 항목별 한국어 안내. 화면의 입력 순서를 따른다."""
+    known = {field: msg for field, msg in _BOAT_FORM_ERRORS.items() if field in form.errors}
+    return known or {'form': '입력값을 확인해주세요.'}
+
+
+def _boat_form_response(ok: bool, message: str, status: int = 200, **extra):
+    """배 등록/수정 결과. 입력 화면은 배 목록의 팝업 하나뿐이라, AJAX 가 아닌
+    전송은 배 목록으로 돌려보내며 그 위에 결과를 알린다."""
+    if _is_ajax():
+        return jsonify({'success': ok, 'message': message, **extra}), status
+    flash(message, 'success' if ok else 'danger')
+    return redirect(url_for('views.index'))
+
+
 @views.route('/register', methods=['GET', 'POST'])
 def register():
+    # 옛 등록 화면(GET)은 없앴다 - 즐겨찾기 등으로 들어오면 배 목록으로 보낸다.
+    if request.method != 'POST':
+        return redirect(url_for('views.index'))
+
     form = BoatRegistrationForm()
-    if form.validate_on_submit():
-        if not _admin_key_ok(request.form.get('admin_key')):
-            msg = '확인 문자가 올바르지 않아 등록하지 못했습니다.'
-            if _is_ajax():
-                return jsonify({'success': False, 'message': msg}), 403
-            flash(msg, 'danger')
-            return render_template('register.html', form=form, city_port_mapping=PortDataService.get_city_port_mapping())
-        dup = _find_duplicate_url_boat(form.url.data)
-        if dup:
-            msg = f'이미 등록된 예약 URL입니다. (기존 배: {dup.name})'
-            if _is_ajax():
-                return jsonify({'success': False, 'message': msg}), 409
-            flash(msg, 'danger')
-            return render_template('register.html', form=form, city_port_mapping=PortDataService.get_city_port_mapping())
-        try:
-            add_boat_instance(form.name.data, form.url.data, form.city.data, form.port.data, form.note.data)
-            upsert_port_coordinate(form.port.data, form.lat.data, form.lon.data, form.city.data)
-            if _is_ajax():
-                return jsonify({'success': True, 'message': '신규 배가 등록이 성공하였습니다.'})
-            flash('배가 등록되었습니다.', 'success')
-            return redirect(url_for('views.index'))
-        except IntegrityError:
-            # 같은 이름 + 같은 URL로 이미 등록된 배(uq_boats_name_url). 원인 불문
-            # SQL/파라미터가 그대로 노출되던 문제(실측: psycopg2 예외 전문이
-            # 알림창에 떴다)가 있어 사용자에게는 친절한 문구만 보여준다.
-            msg = '이미 같은 이름·URL로 등록된 배가 있습니다.'
-            if _is_ajax():
-                return jsonify({'success': False, 'message': msg}), 409
-            flash(msg, 'danger')
-        except Exception as e:
-            current_app.logger.error('배 등록 중 오류: %s', e, exc_info=e)
-            msg = '등록 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
-            if _is_ajax():
-                return jsonify({'success': False, 'message': msg}), 500
-            flash(msg, 'danger')
-    elif _is_ajax() and request.method == 'POST':
-        return jsonify({'success': False, 'message': '입력값을 확인해주세요.'}), 400
-    return render_template('register.html', form=form, city_port_mapping=PortDataService.get_city_port_mapping())
+    if not form.validate_on_submit():
+        errors = _boat_form_errors(form)
+        return _boat_form_response(False, '\n'.join(errors.values()), 400, errors=errors)
+    if not _admin_key_ok(request.form.get('admin_key')):
+        return _boat_form_response(False, '확인 문자가 올바르지 않아 등록하지 못했습니다.', 403)
+    dup = _find_duplicate_url_boat(form.url.data)
+    if dup:
+        return _boat_form_response(False, f'이미 등록된 예약 URL입니다. (기존 배: {dup.name})', 409)
+    try:
+        add_boat_instance(form.name.data, form.url.data, form.city.data, form.port.data, form.note.data)
+        upsert_port_coordinate(form.port.data, form.lat.data, form.lon.data, form.city.data)
+    except IntegrityError:
+        # 같은 이름 + 같은 URL로 이미 등록된 배(uq_boats_name_url). 원인 불문
+        # SQL/파라미터가 그대로 노출되던 문제(실측: psycopg2 예외 전문이
+        # 알림창에 떴다)가 있어 사용자에게는 친절한 문구만 보여준다.
+        return _boat_form_response(False, '이미 같은 이름·URL로 등록된 배가 있습니다.', 409)
+    except Exception as e:
+        current_app.logger.error('배 등록 중 오류: %s', e, exc_info=e)
+        return _boat_form_response(False, '등록 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.', 500)
+    return _boat_form_response(True, '배가 등록되었습니다.')
 
 
 def _compute_region_counts(boats):
@@ -280,51 +294,32 @@ def _get_region_boats(boats):
 
 @views.route('/edit/<int:boat_id>', methods=['GET', 'POST'])
 def edit_boat(boat_id):
-    boat = get_boat_by_id(boat_id)
-    if not boat:
-        if _is_ajax():
-            return jsonify({'success': False, 'message': '해당 배를 찾을 수 없습니다.'}), 404
-        flash('해당 배를 찾을 수 없습니다.', 'danger')
+    # 옛 수정 화면(GET)도 없앴다(register 와 같은 이유).
+    if request.method != 'POST':
         return redirect(url_for('views.index'))
 
-    form = BoatEditForm(obj=boat)
-    if request.method == 'POST':
-        if form.validate_on_submit():
-            if not _admin_key_ok(request.form.get('admin_key')):
-                msg = '확인 문자가 올바르지 않아 수정하지 못했습니다.'
-                if _is_ajax():
-                    return jsonify({'success': False, 'message': msg}), 403
-                flash(msg, 'danger')
-                return render_template('edit_boat.html', form=form, boat_id=boat_id, city_port_mapping=PortDataService.get_city_port_mapping())
-            dup = _find_duplicate_url_boat(form.url.data, exclude_boat_id=boat_id)
-            if dup:
-                msg = f'이미 등록된 예약 URL입니다. (기존 배: {dup.name})'
-                if _is_ajax():
-                    return jsonify({'success': False, 'message': msg}), 409
-                flash(msg, 'danger')
-                return render_template('edit_boat.html', form=form, boat_id=boat_id, city_port_mapping=PortDataService.get_city_port_mapping())
-            try:
-                update_boat(boat_id, form.name.data, form.url.data, form.city.data, form.port.data, form.note.data)
-                upsert_port_coordinate(form.port.data, form.lat.data, form.lon.data, form.city.data)
-                if _is_ajax():
-                    return jsonify({'success': True, 'message': '배 정보가 수정되었습니다.'})
-                flash('배 정보가 수정되었습니다.', 'success')
-                return redirect(url_for('views.index'))
-            except IntegrityError:
-                msg = '이미 같은 이름·URL로 등록된 배가 있습니다.'
-                if _is_ajax():
-                    return jsonify({'success': False, 'message': msg}), 409
-                flash(msg, 'danger')
-            except Exception as e:
-                current_app.logger.error('배 수정 중 오류: %s', e, exc_info=e)
-                msg = '수정 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
-                if _is_ajax():
-                    return jsonify({'success': False, 'message': msg}), 500
-                flash(msg, 'danger')
-        elif _is_ajax():
-            return jsonify({'success': False, 'message': '입력값을 확인해주세요.'}), 400
+    boat = get_boat_by_id(boat_id)
+    if not boat:
+        return _boat_form_response(False, '해당 배를 찾을 수 없습니다.', 404)
 
-    return render_template('edit_boat.html', form=form, boat_id=boat_id, city_port_mapping=PortDataService.get_city_port_mapping())
+    form = BoatEditForm(obj=boat)
+    if not form.validate_on_submit():
+        errors = _boat_form_errors(form)
+        return _boat_form_response(False, '\n'.join(errors.values()), 400, errors=errors)
+    if not _admin_key_ok(request.form.get('admin_key')):
+        return _boat_form_response(False, '확인 문자가 올바르지 않아 수정하지 못했습니다.', 403)
+    dup = _find_duplicate_url_boat(form.url.data, exclude_boat_id=boat_id)
+    if dup:
+        return _boat_form_response(False, f'이미 등록된 예약 URL입니다. (기존 배: {dup.name})', 409)
+    try:
+        update_boat(boat_id, form.name.data, form.url.data, form.city.data, form.port.data, form.note.data)
+        upsert_port_coordinate(form.port.data, form.lat.data, form.lon.data, form.city.data)
+    except IntegrityError:
+        return _boat_form_response(False, '이미 같은 이름·URL로 등록된 배가 있습니다.', 409)
+    except Exception as e:
+        current_app.logger.error('배 수정 중 오류: %s', e, exc_info=e)
+        return _boat_form_response(False, '수정 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.', 500)
+    return _boat_form_response(True, '배 정보가 수정되었습니다.')
 
 @views.route('/status', methods=['GET'])
 def status():
@@ -1111,36 +1106,8 @@ def api_tide_month():
 
 @views.route('/map')
 def map_page():
-    """지도 페이지 - 항구별 등록된 배 표시"""
-    port_coordinates = PortDataService.get_port_coordinates()
-    city_port_mapping = PortDataService.get_city_port_mapping()
-
-    boats = get_all_boats()
-    boat_counts = {}
-    port_boat_names = {}
-    for boat in boats:
-        port = boat.port
-        if port not in port_boat_names:
-            port_boat_names[port] = []
-        port_boat_names[port].append(boat.name)
-
-    for boat in boats:
-        port = boat.port
-        if port in boat_counts:
-            boat_counts[port] += 1
-        else:
-            boat_counts[port] = 1
-
-    total_boats = len(boats)
-
-    return render_template(
-        'map.html',
-        city_port_mapping=city_port_mapping,
-        port_coordinates=port_coordinates,
-        boat_counts=boat_counts,
-        port_boat_names=port_boat_names,
-        total_boats=total_boats
-    )
+    """옛 지도 화면 주소. 지도는 배 목록의 "지도보기"로 합쳤다."""
+    return redirect(url_for('views.index'))
 
 # 추가: 배 삭제 라우트 (POST)
 @views.route('/delete/<int:boat_id>', methods=['POST'], endpoint='delete_boat')
@@ -1330,143 +1297,6 @@ def api_add_ship():
     except Exception as e:
         current_app.logger.error(f"API add ship error: {e}")
         return jsonify({'error': '선박 등록 중 오류가 발생했습니다.'}), 500
-
-@views.route('/sea-temp-test')
-@views.route('/sea-temp-test/<int:port_id>')
-def sea_temp_test(port_id=None):
-    """Badatime 바다 수온 지도 임베드 테스트 페이지
-    - 경로: /sea-temp-test 또는 /sea-temp-test/<port_id>
-    - 쿼리스트링으로도 지정 가능: /sea-temp-test?port_id=118
-    """
-    from services.weather_tide_service import PortDataService
-
-    # 우선순위: path param > query param
-    q_port_id = request.args.get('port_id', type=int)
-    pid = port_id or q_port_id or 118
-    # 항구명-포트ID 매핑 전달하여 선택 편의 제공
-    return render_template(
-        'sea_temp_test.html',
-        current_port_id=pid,
-        bada_port_ids=PortDataService.get_bada_port_ids(),
-    )
-
-@views.route('/api/sea_temp')
-def api_sea_temp():
-    """바다타임에서 수온 정보를 가져와서 자체 Kakao Maps API로 재구성"""
-    import requests
-    from bs4 import BeautifulSoup
-    import re
-    import json
-    
-    port_id = request.args.get('port_id', type=int, default=443)
-    url = f"https://www.badatime.com/{port_id}/sea-temp"
-    
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-    }
-    
-    try:
-        response = requests.get(url, headers=headers, timeout=10)
-        response.raise_for_status()
-        
-        soup = BeautifulSoup(response.content, 'html.parser')
-        
-        # main.content 영역 찾기
-        content = soup.select_one('main.content')
-        
-        if not content:
-            return jsonify({'error': 'main.content 영역을 찾을 수 없습니다.'}), 404
-        
-        # 지도 스크립트에서 마커 데이터 추출
-        map_markers = []
-        center_coords = {'lat': 34.5049, 'lng': 127.1228}  # 기본값
-        
-        for script in soup.find_all('script'):
-            if script.string and 'mapOption' in script.string:
-                script_text = script.string
-                
-                # 중심 좌표 추출
-                center_match = re.search(r'center:\s*new\s+daum\.maps\.LatLng\(([^,]+),\s*([^)]+)\)', script_text)
-                if center_match:
-                    center_coords = {
-                        'lat': float(center_match.group(1)),
-                        'lng': float(center_match.group(2))
-                    }
-                
-                # 마커 데이터 추출 (위도, 경도, 라벨, 온도)
-                # customOverlay content 추출
-                overlay_pattern = r"var content = '(.+?)';\s*var position = new daum\.maps\.LatLng\(([^,]+),\s*([^)]+)\);"
-                for match in re.finditer(overlay_pattern, script_text, re.DOTALL):
-                    content_html = match.group(1)
-                    lat = float(match.group(2))
-                    lng = float(match.group(3))
-                    
-                    # HTML에서 지역명과 온도 추출
-                    name_match = re.search(r'font-weight:600[^>]*>([^<]+?)\s*<span', content_html)
-                    temp_match = re.search(r'font-size:15px[^>]*>([^<]+)</span>', content_html)
-                    time_match = re.search(r'font-size:12px[^>]*>([^<]+)</div>', content_html)
-                    
-                    if name_match and temp_match:
-                        map_markers.append({
-                            'name': name_match.group(1).strip(),
-                            'temp': temp_match.group(1).strip(),
-                            'time': time_match.group(1).strip() if time_match else '',
-                            'lat': lat,
-                            'lng': lng
-                        })
-        
-        # 이미지 경로를 절대 경로로 변환
-        for img in content.find_all('img'):
-            src = img.get('src', '')
-            if src.startswith('//'):
-                img['src'] = 'https:' + src
-            elif src.startswith('/'):
-                img['src'] = 'https://www.badatime.com' + src
-        
-        # 링크 경로를 절대 경로로 변환
-        for link in content.find_all('a'):
-            href = link.get('href', '')
-            if href.startswith('/') and not href.startswith('//'):
-                link['href'] = 'https://www.badatime.com' + href
-                link['target'] = '_blank'
-        
-        # 지도 관련 스크립트 제거 (우리가 직접 구현)
-        for script in content.find_all('script'):
-            if 'kakao' in str(script) or 'daum.maps' in str(script) or 'mapContainer' in str(script):
-                script.decompose()
-        
-        # 지도 div는 유지하되 내용 비우기
-        map_div = content.find('div', id='map')
-        if map_div:
-            map_div.clear()
-            map_div['style'] = 'width:100%; height:500px;'
-        
-        # Highcharts 스크립트 추출 (그래프용)
-        highcharts_scripts = []
-        for script in content.find_all('script'):
-            if script.string and 'Highcharts.chart' in script.string:
-                highcharts_scripts.append(script.string)
-                script.decompose()  # 원본 제거
-        
-        # content HTML 추출
-        content_html = str(content)
-        
-        return jsonify({
-            'success': True,
-            'html': content_html,
-            'map_data': {
-                'center': center_coords,
-                'markers': map_markers,
-                'zoom': 8
-            },
-            'highcharts_scripts': highcharts_scripts,
-            'source_url': url
-        })
-        
-    except requests.RequestException as e:
-        return jsonify({'error': f'요청 중 오류 발생: {str(e)}'}), 500
-    except Exception as e:
-        return jsonify({'error': f'파싱 중 오류 발생: {str(e)}'}), 500
 
 @views.route('/manifest.json')
 def pwa_manifest():
