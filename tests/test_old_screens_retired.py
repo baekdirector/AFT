@@ -121,9 +121,7 @@ def test_boat_list_selects_are_all_replaced_by_the_custom_dropdown():
     """브라우저 기본 드롭다운을 화면에 내보내지 않는다(claude.md 화면 기본 규칙)."""
     html = (TEMPLATES / 'index.html').read_text(encoding='utf-8')
     ids = set(re.findall(r'<select id="([^"]+)"', html))
-    assert ids == {'regionFilter', 'portFilter', 'register-city', 'register-port'}
-    assert 'id="regionFilter" class="visually-hidden"' in html     # 값 보관용, 화면엔 칩이 나온다
-    assert "enhanceSelect(document.getElementById('portFilter'))" in html
+    assert ids == {'register-city', 'register-port'}     # 지역·항구로 추리는 것은 지도와 칩이 맡는다
     assert 'enhanceSelect(citySelect)' in html and 'enhanceSelect(portSelect)' in html
 
 

@@ -46,11 +46,15 @@ class StatusPageService:
         없는 지역(관리자 콘솔 "항구 정보" 탭에서 나중에 새로 추가된 지역)은
         빠지지 않도록 끝에 이어 붙인다 - 안 그러면 새 지역이 이 화면
         지역칩에서 통째로 안 보이는 채로 남는다."""
+        return StatusPageService.region_order({label for value, label in get_region_choices() if value})
+
+    @staticmethod
+    def region_order(names) -> List[str]:
+        """지역 이름들을 화면 순서(북쪽에서 남쪽으로, 새 지역은 끝)로 세운다.
+        배 목록·예약현황·실시간 조회가 모두 이 순서를 쓴다."""
         preferred_order = ['인천', '안산', '화성', '평택', '당진', '서산', '태안', '보령', '군산', '격포', '여수', '고흥']
-        available_regions = {label for value, label in get_region_choices() if value}
-        ordered = [region for region in preferred_order if region in available_regions]
-        extra = sorted(available_regions - set(preferred_order))
-        return ordered + extra
+        return ([name for name in preferred_order if name in names]
+                + sorted(set(names) - set(preferred_order)))
     
     @staticmethod
     def get_selected_regions(request) -> List[str]:

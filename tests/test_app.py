@@ -37,7 +37,7 @@ def test_status_without_date_renders_empty_lookup_page(client):
     rv = client.get('/status')
 
     assert rv.status_code == 200
-    assert '예약 현황 조회' in rv.get_data(as_text=True)
+    assert '언제, 어디로 갈까요?' in rv.get_data(as_text=True)
 
 
 def test_status_uses_limited_workers_for_all_registered_boats(app):

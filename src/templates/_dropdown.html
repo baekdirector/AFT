@@ -10,7 +10,7 @@
   letter-spacing: -0.3px; white-space: nowrap; border: 1px solid var(--line); background: #fff; color: oklch(0.28 0.02 255);
 }
 .dd-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dd-btn.is-open { border-color: transparent; color: #fff; background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225)); }
+.dd-btn.is-open { border-color: transparent; color: #fff; background: var(--ac); }
 .dd-btn .date-btn-caret { margin-left: auto; font-size: 13px; line-height: 1; opacity: 0.6; transition: transform 0.2s ease; }
 .dd-btn.is-open .date-btn-caret { transform: rotate(180deg); }
 .dd-btn .dd-label { overflow: hidden; text-overflow: ellipsis; }
@@ -30,7 +30,7 @@
   font-size: 14.5px; font-weight: 650; color: var(--ink);
 }
 .dd-item:hover, .dd-item.is-active { background: oklch(0.96 0.008 250); }
-.dd-item.is-selected { color: oklch(0.48 0.13 235); font-weight: 780; }
+.dd-item.is-selected { color: var(--ac-deep); font-weight: 780; }
 .dd-item.is-selected::after { content: "✓"; font-size: 13px; }
 </style>
 <script>

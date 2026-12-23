@@ -1,0 +1,160 @@
+{# 배 목록(index)과 예약현황(status)이 같이 쓰는 화면 부품: 버튼·머리글·해안 지도·아래에서 올라오는 시트.
+   색은 base_design.html 의 :root 토큰만 쓴다. 해안선 그림은 /img/coast.svg. #}
+<style>
+.ui { font: 16px/1.4 Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-variant-numeric: tabular-nums; color: var(--ink); background: #fff; min-height: 100dvh; word-break: keep-all; -webkit-tap-highlight-color: transparent; }
+:where(.ui) button, :where(.ui) input { font: inherit; color: inherit; }
+:where(.ui) button { border: 0; background: none; cursor: pointer; padding: 0; text-align: inherit; }
+.ui button:active { opacity: .7; }
+.ui :is(button, a, input):focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.ui [hidden] { display: none !important; }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.h1 { margin: 0; font-size: 25px; line-height: 1.25; font-weight: 700; letter-spacing: -.03em; }
+.h1 em { font-style: normal; color: var(--ac); }
+.pri { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; border-radius: 16px; background: var(--ac); color: #fff; font-size: 17px; font-weight: 600; text-align: center; letter-spacing: -.01em; }
+a.pri:hover { color: #fff; }
+.pri:disabled { background: #e4e8ee; color: var(--sub); cursor: default; }
+.pri.danger { background: var(--hot); }
+.sec { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 16px; background: var(--soft); font-weight: 600; text-align: center; padding: 0 14px; color: var(--ink); }
+a.sec:hover { color: var(--ink); }
+.lnk { display: block; width: 100%; min-height: 44px; margin-top: 6px; font-size: 15px; font-weight: 500; color: var(--sub); text-align: center; }
+.ib { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border-radius: 14px; }
+.tb { min-height: 44px; padding: 0 14px; border-radius: 14px; background: var(--soft); font-size: 15px; font-weight: 600; white-space: nowrap; flex: none; }
+.tb.on { background: var(--ac); color: #fff; }
+.spin { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #d5e2f7; border-top-color: var(--ac); animation: uiSpin .8s linear infinite; flex: none; }
+@keyframes uiSpin { to { transform: rotate(1turn); } }
+.empty { padding: 60px 28px; text-align: center; color: var(--sub); }
+.empty b { display: block; font-size: 20px; color: var(--ink); margin-bottom: 6px; letter-spacing: -.02em; }
+/* 가로로 미는 줄 */
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips > button { flex: none; min-height: 44px; padding: 0 15px; border-radius: 14px; font-size: 15px; font-weight: 500; box-shadow: inset 0 0 0 1px #d9dfe7; }
+.chips > button[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: none; }
+/* 해안 지도 */
+.map { position: relative; width: 100%; overflow: hidden; background: var(--sea); }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map text { font-size: 13px; font-weight: 600; fill: #3f7199; }
+.pin { position: absolute; height: 44px; transform: translateY(-50%); display: flex; align-items: center; }
+.pin.l { right: 74.5%; } .pin.r { left: 55%; } .pin.c { transform: translate(-50%, -50%); }
+.pin span { display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px; border-radius: 12px; background: #fff; font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; box-shadow: 0 2px 8px #1d446626; transition: background .15s, color .15s; }
+.pin small { font-size: 14px; font-weight: 500; color: var(--ac); }
+.pin[aria-pressed=true] span { background: var(--ac); color: #fff; } .pin[aria-pressed=true] small { color: #fff; }
+/* 시트: 휴대폰은 아래에서, 넓은 화면은 가운데에 뜬다 */
+.sheet-dim { position: fixed; inset: 0; z-index: 90; background: #0f172a73; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.sheet { position: fixed; z-index: 91; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); max-height: calc(100dvh - 48px); overflow: auto; overscroll-behavior: contain; background: #fff; border-radius: 28px; padding: 22px 18px 18px; transform: translateY(105%); visibility: hidden; transition: transform .34s cubic-bezier(.2,.85,.2,1), opacity .2s, visibility .34s; }
+.sheet:focus { outline: 0; }
+.sheet-open .sheet { transform: none; visibility: visible; } .sheet-open .sheet-dim { opacity: 1; pointer-events: auto; }
+html.sheet-lock { overflow: hidden; }
+@media (min-width: 769px) {
+  .sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: 420px; max-height: 86vh; padding: 26px 24px 24px; transform: translate(-50%, -47%); opacity: 0; }
+  .sheet.wide { width: min(880px, 92vw); }
+  .sheet-open .sheet { transform: translate(-50%, -50%); opacity: 1; }
+}
+.sh { display: flex; gap: 10px; margin: 0 4px 16px; } .sh > div { flex: 1; min-width: 0; }
+.sh b { font-size: 23px; font-weight: 700; letter-spacing: -.03em; line-height: 1.25; display: block; } .sh small { font-size: 15px; color: var(--sub); }
+.sh .ib { margin: -8px -8px 0 0; color: var(--sub); }
+.act { display: flex; gap: 8px; margin-top: 10px; } .act > * { flex: 1; }
+.dl { margin: 0 4px 20px; display: grid; grid-template-columns: auto 1fr; gap: 10px 22px; }
+.dl dt { color: var(--sub); white-space: nowrap; } .dl dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.memo { margin: 0 4px 18px; white-space: pre-line; overflow-wrap: anywhere; color: var(--sub); font-size: 15px; }
+/* 체크 줄 */
+.ck { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 4px; font-size: 16px; font-weight: 600; }
+.ck small { font-weight: 400; color: var(--sub); font-size: 14px; margin-left: auto; text-align: right; }
+.tick { width: 26px; height: 26px; border-radius: 50%; background: #e4e8ee; display: grid; place-items: center; color: #fff; flex: none; }
+.tick svg.i { width: 18px; height: 18px; stroke-width: 2.6; }
+[aria-checked=true] > .tick, [aria-pressed=true] > .tick { background: var(--ac); }
+@media (prefers-reduced-motion: reduce) { .ui *, .sheet, .sheet-dim { transition: none !important; } .spin { animation-duration: 3s; } }
+/* 시트가 열려 있으면 알림 문구를 위쪽에 띄운다(아래 버튼을 가리지 않게) */
+.sheet-lock #aft-toast-stack { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+</style>
+<div class="ui-sheet-root ui" id="ui-sheet-root" style="min-height:0"><div class="sheet-dim" data-close></div><div class="sheet" tabindex="-1"></div></div>
+<script>
+const UI = (function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
+  const ICONS = {
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+    ok: '<path d="M6 12.5l4 4 8-8.5"/>', right: '<path d="M9 5l7 7-7 7"/>', left: '<path d="M15 5l-7 7 7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+    cal: '<rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
+    bell: '<path d="M6 10a6 6 0 0112 0c0 5 2 6 2 7H4c0-1 2-2 2-7z"/><path d="M10 20h4"/>',
+  };
+  const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+
+  /* 날짜 */
+  const W = '일월화수목금토', pad = n => String(n).padStart(2, '0');
+  const iso = t => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+  const day = s => new Date(s + 'T00:00');
+  const plus = (s, n) => { const t = day(s); t.setDate(t.getDate() + n); return iso(t); };
+  const dateLabel = (s, full) => { const t = day(s); return `${full ? t.getFullYear() + '년 ' : ''}${t.getMonth() + 1}월 ${t.getDate()}일 ${W[t.getDay()]}` + (full ? '요일' : ''); };
+
+  /* 물때. 규칙은 서버 services/tide/mulddae.py 와 같다(tests/test_new_screens.py 가 서버 값과 맞춰 본다).
+     날짜를 고르는 동안에는 서버에 묻지 않고 바로 보여주려고 화면에서 센다. 음력은 한국 음력(dangi). */
+  const WEST = ['인천', '안산', '화성', '평택', '당진', '서산', '태안', '보령', '군산', '격포'], SOUTH = ['여수', '고흥'];
+  let lunar = null;
+  try { lunar = new Intl.DateTimeFormat('en-u-ca-dangi', { day: 'numeric' }); } catch (e) { /* 음력을 모르는 브라우저 */ }
+  function mulddae(date, region) {
+    const south = SOUTH.includes(region);
+    if (!lunar || (!south && !WEST.includes(region))) return '';
+    const part = lunar.formatToParts(day(date)).find(x => x.type === 'day');
+    if (!part) return '';
+    const p = (parseInt(part.value, 10) - 1) % 15 + 1;
+    if (p === 8) return '조금';
+    if (south) return (p < 8 ? p + 7 : p - 8) + '물';
+    return p === 9 ? '무시' : (p < 8 ? p + 6 : p - 9) + '물';
+  }
+
+  /* 해안 지도. [점 x, 점 y, 이름표 쪽(l 왼쪽·r 오른쪽·c 아무 데나), 이름표 y, 이름표 x], 390x352 기준.
+     여기 없는 지역(나중에 새로 등록된 곳)은 offMap 으로 골라 화면마다 따로 보여준다. */
+  const PT = { 인천: [149, 35, 'l', 24], 안산: [162, 27, 'r', 24], 화성: [162, 41, 'r', 67], 평택: [177, 64, 'r', 110], 당진: [154, 57, 'r', 153], 서산: [146, 60, 'l', 67], 태안: [130, 95, 'l', 110], 보령: [150, 120, 'l', 153], 군산: [151, 172, 'r', 196], 격포: [147, 198, 'l', 204], 고흥: [202, 308, 'c', 330, 150], 여수: [249, 287, 'c', 326, 292] };
+  const offMap = regions => regions.filter(r => !PT[r.name]);
+  // regions: [{name, count}], isOn(name) -> 고른 지역인지, up: 위쪽 바다를 얼마나 더 보일지
+  function map(regions, isOn, up = 0, down = 0) {
+    const H = 352 + up + down, list = regions.filter(r => PT[r.name]);
+    const marks = list.map(r => {
+      const [x, y, side, ly, lx] = PT[r.name], on = isOn(r.name), color = on ? '#0b62f0' : '#6f8296';
+      const end = side === 'l' ? 98 : side === 'r' ? 216 : lx;
+      return `<path d="M${x} ${y}L${end} ${side === 'c' ? ly - 14 : ly}" stroke="${color}"/><circle cx="${x}" cy="${y}" r="${on ? 5 : 3.6}" fill="${color}" stroke="#fff" stroke-width="1.6"/>`;
+    }).join('');
+    const pins = list.map(r => {
+      const p = PT[r.name];
+      return `<button type="button" class="pin ${p[2]}" style="top:${(p[3] + up) / H * 100}%${p[2] === 'c' ? `;left:${p[4] / 3.9}%` : ''}" data-region="${esc(r.name)}" aria-pressed="${isOn(r.name)}" aria-label="${esc(r.name)} ${r.count}척"><span>${esc(r.name)}<small>${r.count}</small></span></button>`;
+    }).join('');
+    return `<div class="map" style="aspect-ratio:390/${H}"><svg viewBox="0 ${-up} 390 ${H}" aria-hidden="true"><image href="/img/coast.svg" x="-27" y="-90" width="517" height="450"/>${marks}<text x="22" y="262">서해</text><text x="346" y="312">남해</text></svg>${pins}</div>`;
+  }
+
+  /* 시트. 한 번에 하나만 뜬다. 닫힌 뒤 원래 버튼이 다시 그려졌으면 같은 data-* 를 가진 버튼으로 돌아간다. */
+  let release = null, back = '', onClose = null;
+  const root = () => document.getElementById('ui-sheet-root'), box = () => root().querySelector('.sheet');
+  const key = el => JSON.stringify(el.dataset || {});
+  function sheet(html, opts = {}) {
+    const el = box();
+    el.innerHTML = html;
+    el.classList.toggle('wide', !!opts.wide);
+    onClose = opts.onClose || null;
+    if (release) { el.scrollTop = 0; (el.querySelector('.ib') || el).focus({ preventScroll: true }); return el; }
+    back = key(document.activeElement);
+    root().classList.add('sheet-open');
+    document.documentElement.classList.add('sheet-lock');
+    el.scrollTop = 0;
+    release = aftOpenDialog(el, { label: opts.label || '상세', onClose: close, initialFocus: el.querySelector('.ib') });
+    return el;
+  }
+  function close() {
+    if (!release) return;
+    root().classList.remove('sheet-open');
+    document.documentElement.classList.remove('sheet-lock');
+    const free = release; release = null;
+    free();
+    if (document.activeElement === document.body && back !== '{}') {
+      const b = [...document.querySelectorAll('button')].find(x => key(x) === back);
+      if (b) b.focus({ preventScroll: true });
+    }
+    const cb = onClose; onClose = null;
+    if (cb) cb();
+  }
+  const head = (title, sub) => `<div class="sh"><div><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="ib" data-close aria-label="닫기">${icon('x')}</button></div>`;
+  document.addEventListener('click', e => { if (e.target.closest('#ui-sheet-root [data-close]')) close(); });
+
+  return { esc, icon, pad, iso, day, plus, dateLabel, mulddae, map, offMap, sheet, close, head, isOpen: () => !!release };
+})();
+</script>

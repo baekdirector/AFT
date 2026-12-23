@@ -160,6 +160,7 @@ def index():
         boats=boats,
         boats_json=boats_dict,
         form=form,
+        region_names=StatusPageService.region_order({b.city for b in boats if b.city}),
         city_port_map=_city_port_map_with_registered_ports(boats),
         port_coordinates=PortDataService.get_port_coordinates()
     )
@@ -287,6 +288,9 @@ def _get_region_boats(boats):
         region_boats.setdefault(city, []).append({
             'id': boat.id,
             'name': boat.name,
+            'port': getattr(boat, 'port', None) or '',
+            'note': getattr(boat, 'note', None) or '',
+            'url': getattr(boat, 'url', None) or '',
         })
     for city in region_boats:
         region_boats[city].sort(key=lambda x: x['name'])
@@ -400,6 +404,10 @@ def api_status():
     selected_boats = set(get_values('boats'))
     if selected_boats:
         boats = [boat for boat in boats if boat.name in selected_boats]
+    # 화면(지역 순서, 지역 안에서는 이름순)과 같은 순서로 조회해야 위에서부터 차례로 채워진다.
+    region_rank = {name: i for i, name in enumerate(
+        StatusPageService.region_order({boat.city or '' for boat in boats}))}
+    boats = sorted(boats, key=lambda boat: (region_rank[boat.city or ''], boat.name or ''))
     debug_enabled = current_app.config.get('DEBUG_LOGGING_ENABLED', False)
 
     def _persist_snapshots(results, target_date):

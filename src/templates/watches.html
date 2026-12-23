@@ -2,23 +2,7 @@
 {% block content %}
 <div class="app-shell watches-shell">
 
-  <!-- 상단 스티키 헤더 (G1/G2 와 동일 패턴) -->
-  <header class="app-header">
-    <div class="app-header-inner">
-      <a href="{{ url_for('views.index') }}" class="brand">
-        <div class="brand-logo">🛥️</div>
-        <div class="brand-text">
-          <div class="brand-title">AFT 배 자리 있냐?</div>
-          <div class="brand-sub">원하는 배 자리, 빠르게 확인</div>
-        </div>
-      </a>
-      <div class="header-spacer"></div>
-      <div class="aux-links">
-        {% include '_admin_link.html' %}
-      </div>
-      {% with nav_kind = 'top' %}{% include '_site_nav.html' %}{% endwith %}
-    </div>
-  </header>
+  {% include '_site_header.html' %}
 
   <main class="app-main">
     <section>
@@ -99,74 +83,15 @@
 </div>
 
 <style>
-:root {
-  --ink: oklch(0.24 0.02 255);
-  --ink-soft: oklch(0.45 0.02 255);
-  --ink-softer: oklch(0.5 0.016 255);
-  --line: oklch(0.92 0.008 250);
-  --line-soft: oklch(0.94 0.006 250);
-  --bg-soft: oklch(0.965 0.006 250);
-  --accent: oklch(0.55 0.14 245);
-  --accent-2: oklch(0.46 0.13 225);
-  --green: oklch(0.58 0.13 155);
-  --red: oklch(0.58 0.18 25);
-}
-
 .app-shell.watches-shell {
   min-height: 100vh;
   padding-bottom: 40px;
-  background:
-    radial-gradient(1200px 600px at 50% -280px, oklch(0.93 0.04 245), transparent 70%),
-    oklch(0.975 0.006 250);
+  background: #fff;
 }
-
-/* 헤더 (index.html/status.html 과 동일 패턴, 페이지별 독립 style 블록이라 복제) */
-.app-header {
-  position: sticky; top: 0; z-index: 40; backdrop-filter: blur(18px);
-  background: oklch(0.99 0.004 250 / 0.82); border-bottom: 1px solid var(--line);
-}
-.app-header-inner {
-  max-width: 1180px; margin: 0 auto; padding: 12px clamp(14px, 3vw, 28px);
-  display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
-}
-.brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 170px; }
-.brand-logo {
-  width: 38px; height: 38px; border-radius: 13px; flex: none;
-  background: linear-gradient(145deg, oklch(0.58 0.15 245), oklch(0.5 0.13 215));
-  display: grid; place-items: center; color: #fff; font-size: 19px; line-height: 1;
-  box-shadow: 0 6px 16px oklch(0.55 0.14 245 / 0.35);
-}
-.brand-text { min-width: 0; }
-.brand-title { font-size: 15px; font-weight: 750; letter-spacing: -0.4px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.header-spacer { flex: 1 1 0; min-width: 0; }
-.aux-links { display: flex; align-items: center; gap: 6px; flex: none; }
-.aux-links a {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
-  border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap;
-  background: oklch(0.95 0.03 245); color: oklch(0.4 0.13 245); transition: all 0.15s;
-}
-.aux-links a:hover { background: oklch(0.91 0.05 245); color: oklch(0.34 0.14 245); }
-.header-nav { display: flex; gap: 4px; padding: 4px; background: oklch(0.94 0.008 250); border-radius: 13px; flex: none; }
-.header-nav-btn {
-  height: 34px; padding: 0 15px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700;
-  white-space: nowrap; display: flex; align-items: center; color: var(--ink-soft); background: transparent;
-}
-.header-nav-btn.active { background: #fff; color: oklch(0.3 0.02 255); box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.14); }
-.header-nav-btn:hover { color: var(--accent); }
-/* 등록된 알림(감시) 개수 배지 - 나머지 글자보다 눈에 띄게 색을 다르게 준다 */
-.nav-watch-badge { margin-left: 3px; font-weight: 800; color: oklch(0.62 0.19 25); }
-/* 복원(restore())이 끝나기 전까지 - 다른 화면들과 같은 회전 스피너 */
-.nav-watch-badge.is-loading {
-  display: inline-block; width: 11px; height: 11px; margin-left: 6px; vertical-align: -1px;
-  border: 2px solid oklch(0.85 0.01 250); border-top-color: oklch(0.62 0.19 25);
-  border-radius: 50%; animation: navWatchSpin 0.7s linear infinite;
-}
-@keyframes navWatchSpin { to { transform: rotate(360deg); } }
 
 /* 메인 */
 .app-main { max-width: 1180px; margin: 0 auto; padding: clamp(16px, 3vw, 30px) clamp(14px, 3vw, 28px) 110px; }
-.page-title { margin: 0; font-size: clamp(22px, 4.4vw, 30px); font-weight: 800; letter-spacing: -1.1px; color: var(--ink); }
+.page-title { margin: 0; font-size: clamp(22px, 4.4vw, 30px); font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
 .page-subtitle { margin: 6px 0 18px; font-size: 13.5px; color: var(--ink-soft); }
 
 /* 웹푸시 온/오프 카드 - Claude Design v2 394~406줄 pushCardStyle 공식
@@ -174,11 +99,11 @@
    버튼을 오른쪽에 나란히 둔다(예전엔 테스트 버튼이 아래 별도 줄이었다). */
 .push-card {
   border-radius: 18px; padding: 17px; color: #fff; margin-bottom: 16px;
-  background: linear-gradient(150deg, oklch(0.38 0.025 250), oklch(0.3 0.02 248));
+  background: var(--ink);
   transition: background 0.2s ease;
 }
 .push-card.push-card-on {
-  background: linear-gradient(150deg, oklch(0.52 0.11 168), oklch(0.44 0.1 192));
+  background: var(--ac);
 }
 .push-card-row { display: flex; align-items: center; gap: 13px; flex-wrap: wrap; }
 .push-card-icon {
@@ -327,7 +252,7 @@
 .watch-empty-desc { font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
 .watch-empty-btn {
   display: inline-block; margin-top: 16px; height: 42px; line-height: 42px; padding: 0 20px;
-  border-radius: 13px; border: none; background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
+  border-radius: 13px; border: none; background: var(--ac);
   color: #fff; font-size: 13.5px; font-weight: 730; white-space: nowrap;
 }
 
@@ -396,8 +321,6 @@
 }
 
 @media (max-width: 768px) {
-  .header-nav { display: none; }
-  .aux-links { order: 2; }
   .watch-grid { grid-template-columns: 1fr; }
 }
 </style>

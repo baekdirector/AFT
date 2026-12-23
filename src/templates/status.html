@@ -1,230 +1,65 @@
 {% extends "base_design.html" %}
+{% block theme_color %}#ffffff{% endblock %}
 {% block content %}
-<div class="app-shell status-shell">
+<div class="app-shell ui status" id="status">
+  {% include '_site_header.html' %}
 
-  <!-- 상단 스티키 헤더 (G1 index.html 과 동일 패턴) -->
-  <header class="app-header">
-    <div class="app-header-inner">
-      <a href="{{ url_for('views.index') }}" class="brand">
-        <div class="brand-logo">🛥️</div>
-        <div class="brand-text">
-          <div class="brand-title">AFT 배 자리 있냐?</div>
-          <div class="brand-sub">원하는 배 자리, 빠르게 확인</div>
-        </div>
-      </a>
-      <div class="header-spacer"></div>
-      <div class="aux-links">
-        {% include '_admin_link.html' %}
-      </div>
-      {% with nav_kind = 'top' %}{% include '_site_nav.html' %}{% endwith %}
-    </div>
-  </header>
-
-  <main class="app-main">
-    <section>
-      <div class="page-title-row">
-        <div>
-          <h1 class="page-title">예약 현황 조회</h1>
-          <p class="page-subtitle">지역과 배를 고르고 날짜를 선택하면 자리 현황을 모아 보여줍니다</p>
-        </div>
-        <!-- 수산자원관리법 시행령 [별표 1] 기준 금어기 해제일 정보 팝업 - 순수
-             참고용 프런트엔드 기능(서버/API 무관, services/holidays.py 같은
-             패턴 필요 없음 - 금어기 날짜는 매년 안 바뀌는 고정 월/일이다). -->
-        <button type="button" id="ban-info-btn" class="ban-info-btn">
-          <span class="ban-info-btn-icon">🐙</span>
-          <span>금어기 해제일 정보</span>
-          <span id="ban-info-btn-badge" class="ban-info-btn-badge"></span>
-        </button>
+  <main>
+    <!-- ① 언제, 어디로: 여기서 고르고 조회를 눌러야 그때 예약 사이트에 물어보러 간다 -->
+    <form id="status-form" class="pick" method="get" action="{{ url_for('views.status') }}">
+      {{ form.csrf_token }}
+      <!-- 값은 모두 숨은 칸에 있고(서버 계약 그대로), 화면의 날짜 칸·지도·칩은 이 값을 바꾸기만 한다. -->
+      <input type="hidden" id="date" value="{% if year and month and day %}{{ year }}-{{ '%02d'|format(month) }}-{{ '%02d'|format(day) }}{% endif %}">
+      <input type="hidden" id="year" name="year" value="{{ year or '' }}">
+      <input type="hidden" id="month" name="month" value="{{ month or '' }}">
+      <input type="hidden" id="day" name="day" value="{{ day or '' }}">
+      <div hidden>
+        <input type="checkbox" name="regions" value="전체" class="region-chip-input"
+          {{ 'checked' if ('전체' in (selected_regions or [])) else '' }}>
+        {% for region in region_names %}
+        <input type="checkbox" name="regions" value="{{ region }}" class="region-chip-input"
+          {{ 'checked' if (region in (selected_regions or [])) else '' }}>
+        {% endfor %}
+        <div id="boat-filter"></div>
       </div>
 
-      <form id="status-form" method="get" action="{{ url_for('views.status') }}">
-        {{ form.csrf_token }}
-
-        <!-- 1 · 조회 날짜 -->
-        <div class="filter-card">
-          <div class="filter-card-title">1 · 조회 날짜</div>
-          <div class="date-row">
-            <div class="date-picker-wrap">
-              <button type="button" id="date-btn" class="date-btn" aria-expanded="false" aria-haspopup="true">
-                <span class="date-btn-icon">📅</span>
-                <span id="date-btn-label">날짜 선택</span>
-                <span class="date-btn-caret">⌄</span>
-              </button>
-              <div id="cal-popover" class="cal-popover" style="display:none;" role="dialog" aria-label="날짜 선택 달력">
-                <div class="cal-popover-header">
-                  <button type="button" id="cal-prev-btn" class="cal-nav-btn" aria-label="이전 달">‹</button>
-                  <div id="cal-month-label" class="cal-month-label"></div>
-                  <button type="button" id="cal-next-btn" class="cal-nav-btn" aria-label="다음 달">›</button>
-                </div>
-                <div class="cal-weekdays">
-                  <div class="cal-weekday cal-weekday-sun">일</div>
-                  <div class="cal-weekday">월</div>
-                  <div class="cal-weekday">화</div>
-                  <div class="cal-weekday">수</div>
-                  <div class="cal-weekday">목</div>
-                  <div class="cal-weekday">금</div>
-                  <div class="cal-weekday cal-weekday-sat">토</div>
-                </div>
-                <div id="cal-days" class="cal-days"></div>
-                <div class="cal-popover-foot">
-                  <button type="button" id="cal-today-btn" class="cal-foot-btn">오늘로</button>
-                  <button type="button" id="cal-confirm-btn" class="cal-foot-btn cal-foot-btn-primary">확인</button>
-                </div>
-              </div>
-            </div>
-            <input type="hidden" id="date"
-                   value="{% if year and month and day %}{{ year }}-{{ '%02d'|format(month) }}-{{ '%02d'|format(day) }}{% endif %}">
-            <button type="button" class="quick-date-btn" data-offset="0">오늘</button>
-            <button type="button" class="quick-date-btn" data-offset="1">내일</button>
-            <button type="button" class="quick-date-btn" data-weekend="1">이번 주말</button>
-          </div>
+      <div class="when">
+        <div class="hd"><h1 class="h1">언제, 어디로 갈까요?</h1><button type="button" id="ban-info-btn" class="tb">금어기</button></div>
+        <div class="ymd" id="ymd" role="group" aria-label="날짜">
+          <label class="y"><input id="yy" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="연도">년</label>
+          <label><input id="mm" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="월">월</label>
+          <label><input id="dd" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="일">일</label>
+          <button type="button" id="cal-btn" aria-label="달력에서 고르기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg></button>
         </div>
-
-        <!-- 2 · 지역 선택 (기존 checkbox 로직 그대로, 시각만 칩으로) -->
-        <div class="filter-card">
-          <div class="filter-card-title">2 · 지역 선택 <span class="filter-card-hint">복수 선택 가능</span></div>
-          <div class="region-filter">
-            <label class="region-chip-label">
-              <input type="checkbox" name="regions" value="전체" class="region-chip-input"
-                {{ 'checked' if ('전체' in (selected_regions or [])) else '' }}
-                data-count="{{ total_registered or 0 }}">
-              <span class="region-chip">전체<span class="region-chip-count">{{ total_registered or 0 }}</span></span>
-            </label>
-            {% for region in region_names %}
-            <label class="region-chip-label">
-              <input type="checkbox" name="regions" value="{{ region }}" class="region-chip-input"
-                {{ 'checked' if (region in (selected_regions or [])) else '' }}
-                data-count="{{ region_counts.get(region, 0) }}">
-              <span class="region-chip">{{ region }}<span class="region-chip-count">{{ region_counts.get(region, 0) }}</span></span>
-            </label>
-            {% endfor %}
-          </div>
-        </div>
-
-        <!-- 3 · 선택된 배 (기존 checkbox 목록 로직 그대로, 시각만 칩으로) -->
-        <div class="filter-card">
-          <div class="boat-filter-header">
-            <div class="filter-card-title" style="margin-bottom:0;">3 · 배 좁히기 (선택)</div>
-            <span id="boat-selected-count" class="boat-selected-summary"></span>
-            <button type="button" id="boat-toggle-btn" class="boat-toggle-btn" aria-expanded="false" aria-label="배 목록 펼치기">▼</button>
-          </div>
-          <div id="boat-filter" class="boat-filter"></div>
-        </div>
-
-        <!-- 고를 것을 다 지난 마지막 자리. 배 목록을 펼쳐 길어져도 화면 아래에 붙어 따라온다. -->
-        <div class="search-submit">
-          <button id="searchBtn" type="submit" class="btn-search btn-search-full">🔍 <span id="search-btn-label">조회</span></button>
-          <p id="search-blocked-hint" class="search-blocked-hint" role="status" hidden></p>
-        </div>
-
-        <!-- 서버 라우트 호환을 위한 hidden 필드 -->
-        <input type="hidden" id="year" name="year" value="{{ year or '' }}">
-        <input type="hidden" id="month" name="month" value="{{ month or '' }}">
-        <input type="hidden" id="day" name="day" value="{{ day or '' }}">
-      </form>
-
-      <!-- 통계 카드 - 누르면 그 상태만 조회 결과에 필터링해서 보여준다
-           (data-filter="" = 조회 대상 = 전체 보기/필터 해제). -->
-      <div class="stats-grid" id="stats-filter-grid">
-        <button type="button" class="stat-card stat-card-clickable" data-filter="" aria-pressed="true">
-          <div class="stat-label">조회 대상</div>
-          <div class="stat-value"><span id="stat-total">0</span><span class="stat-unit">척</span></div>
-        </button>
-        <button type="button" class="stat-card stat-card-clickable" data-filter="open" aria-pressed="false">
-          <div class="stat-label">여유</div>
-          <div class="stat-value stat-value-open"><span id="stat-open">0</span></div>
-        </button>
-        <button type="button" class="stat-card stat-card-clickable" data-filter="soon" aria-pressed="false">
-          <div class="stat-label">마감임박</div>
-          <div class="stat-value stat-value-soon"><span id="stat-soon">0</span></div>
-        </button>
-        <button type="button" class="stat-card stat-card-clickable" data-filter="closed" aria-pressed="false">
-          <div class="stat-label">마감/미운항</div>
-          <div class="stat-value stat-value-closed"><span id="stat-closed">0</span></div>
-        </button>
-        <button type="button" class="stat-card stat-card-clickable" id="stat-card-unknown" data-filter="unknown" aria-pressed="false" hidden>
-          <div class="stat-label">확인 불가</div>
-          <div class="stat-value stat-value-closed"><span id="stat-unknown">0</span></div>
-        </button>
+        <p class="info" id="date-info" role="status"></p>
+        <div class="chips quick" id="quick" role="group" aria-label="빠른 날짜"></div>
       </div>
-
-      <!-- 어종 필터 - 통계 카드(상태)와 별개 축이라 복수 선택 가능(지역 선택
-           칩과 같은 방식). 선택한 어종 중 하나라도 걸리는 배를 보여준다(OR) -
-           상태 필터(statusFilter)와는 AND로 같이 적용된다. 원문 어종 텍스트가
-           "주꾸미, 갑오징어"처럼 여러 종을 한 번에 적고, "쭈&갑"/"쭈갑 출조~"
-           같은 줄임말도 섞여 있어(실측) 단순 부분일치만으로는 못 잡는 경우가
-           있다 - matchesSpeciesFilter()/SPECIES_FILTERS 참고. -->
-      <div class="species-filter-row" id="species-filter-row">
-        <span class="species-filter-label">어종</span>
-        <div class="species-chip-list" id="species-chip-list"></div>
+      <div class="where">
+        <div id="coast"></div>
+        <div class="chips quick" id="bulk" role="group" aria-label="지역 한꺼번에 고르기"></div>
       </div>
+      <div class="got" id="got"></div>
+      <div class="go"><button id="searchBtn" type="submit" class="pri" disabled>조회</button></div>
+    </form>
 
-      <!-- 알림(감시) 제어. 체크박스를 쓰려면 먼저 여기서 알림을 켜야 한다.
-           구독 상태 확인(Watch.restore - serviceWorker.ready -> getSubscription
-           -> /api/watches 왕복)이 끝나기 전엔 켜짐도 꺼짐도 아직 모르는
-           상태다 - 예전엔 그 동안 기본값인 "알림 켜기"(꺼짐)가 그대로 보여서,
-           이미 켜둔 사람에게도 꺼진 것처럼, 걸어둔 감시도 없는 것처럼 잠깐
-           보였다가 로딩이 끝나야 제 모습으로 바뀌었다(watches.html 의
-           push-card-loading 과 같은 문제). 확인 중임을 스피너로 명시한다. -->
-      <div class="push-row">
-        <button type="button" id="enable-push-btn" class="push-btn is-loading" disabled>
-          <span class="mini-spinner"></span>확인 중…
-        </button>
-        <span id="watch-status" class="watch-status-text">구독 상태를 확인하고 있어요</span>
-        <div class="push-row-spacer"></div>
-        <!-- 알림이 실제로 도착하는지 자리가 날 때까지 기다려서 확인할 수는 없다.
-             켠 직후 한 통 보내보고 확인할 수 있어야 한다. -->
-        <button type="button" id="test-push-btn" class="push-test-btn" style="display:none;">테스트 알림 받기</button>
-        <a href="{{ url_for('views.watches') }}" class="push-row-alerts-link">알림 목록 →</a>
+    <!-- ② 조회 결과 -->
+    <section id="result" class="result" aria-label="조회 결과" hidden>
+      <div class="rt">
+        <button type="button" class="ib" id="back-btn" aria-label="날짜와 지역 바꾸기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div><h1 id="results-title" tabindex="-1"></h1><small id="results-where"></small></div>
+        <button type="button" class="tb" id="run-btn"></button>
       </div>
-
-      <!-- 감시 목록. 다른 날짜에 걸어둔 것도 여기서 해제할 수 있어야 갇히지 않는다. -->
-      <div id="watch-list" class="watch-list" style="display:none;"></div>
-
-      <!-- 스트림이 중간에 잘렸을 때(서버 타임아웃 등) 못 받은 배를 알려주고 재조회시킨다 -->
-      <div id="missing-notice" class="missing-notice" style="display:none;">
-        <span id="missing-text"></span>
-        <button type="button" id="retry-missing-btn" class="retry-missing-btn">못 받은 배만 다시 조회</button>
-      </div>
-
-      <!-- 지금 보고 있는 값이 저장된 것인지 방금 조회한 것인지 밝힌다.
-           숨기면 낡은 값을 최신으로 착각한다. -->
+      <div class="sum"><p>자리 있는 배 <em id="open-count">0척</em></p><small id="results-meta"></small></div>
+      <div class="prog" id="prog"><i></i></div>
+      <p id="missing-notice" class="missing" hidden><span id="missing-text"></span><button type="button" class="tb" id="retry-missing-btn">다시 받기</button></p>
+      <div class="chips jump" id="jump" role="group" aria-label="결과 추리기와 지역 이동"></div>
+      <div id="results-body" class="rl"></div>
       <!-- 화면낭독기용 진행 안내. 배가 도착할 때마다 바뀌는 숫자를 다 읽으면 시끄러워서
            시작·중간·끝에만 여기에 적는다(announce). -->
-      <p id="search-live" class="sr-only" role="status"></p>
-      <div id="cache-notice" class="cache-notice" role="status" style="display:none;"></div>
-
-      <div class="results-header-row" id="results-header">
-        <h2 id="results-title" class="results-title" tabindex="-1">조회 결과</h2>
-        <span id="results-meta" class="results-meta"></span>
-        <div class="results-header-spacer"></div>
-        <div id="sort-toggle" class="sort-toggle" role="group" aria-label="정렬 기준">
-          <button type="button" class="sort-toggle-btn is-active" aria-pressed="true" data-sort-key="status">예약가능순</button>
-          <button type="button" class="sort-toggle-btn" aria-pressed="false" data-sort-key="city">지역별</button>
-          <button type="button" class="sort-toggle-btn" aria-pressed="false" data-sort-key="registered_name">이름순</button>
-        </div>
-      </div>
-
-      <div id="results-body" class="results-grid">
-          <div class="empty-results">조회 결과가 없습니다.<br>상단에서 지역과 날짜를 선택 후 조회하세요.</div>
-      </div>
+      <p id="search-live" class="vh" role="status"></p>
     </section>
   </main>
 
-  <!-- Spinner Overlay -->
-  <div id="loading-overlay" class="loading-overlay">
-    <div class="loading-overlay-inner">
-      <div class="spinner"></div>
-      <div class="loading-msg" id="loading-msg">데이터 조회 중...</div>
-      <!-- 저장된 결과가 이미 깔려 있으면 기다리지 않고 볼 수 있게 한다.
-           71척 라이브 조회는 2분 가까이 걸린다. -->
-      <button type="button" id="dismiss-overlay-btn" class="dismiss-overlay-btn" style="display:none;">
-        저장된 결과 먼저 보기
-      </button>
-    </div>
-  </div>
-
-  <!-- 하단 탭바 -->
   {% with nav_kind = 'bottom' %}{% include '_site_nav.html' %}{% endwith %}
 
   <!-- 날씨/물때 팝업 모달 -->
@@ -232,16 +67,15 @@
     <div class="popup-content">
       <div class="popup-header">
         <h3 id="popup-title">날씨/물때 정보</h3>
-        <button type="button" class="popup-close" onclick="closeWeatherPopup()">&times;</button>
+        <button type="button" class="popup-close" onclick="closeWeatherPopup()" aria-label="닫기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       </div>
       <div class="popup-body">
         <div id="popup-weather-content">
-          <div class="popup-loading">로딩 중...</div>
+
         </div>
       </div>
     </div>
   </div>
-
   <!-- 금어기·해제일 정보 팝업. 수산자원관리법 시행령 [별표 1] 원문(사용자 제공
        PDF 3종 대조) 기준 - 순수 참고용 정적 데이터, 서버 왕복 없이 클라이언트에서
        바로 계산해 그린다(BAN_SPECIES/banStatus, 아래 스크립트). -->
@@ -249,19 +83,17 @@
     <div class="ban-popup-box">
       <div class="ban-popup-head">
         <div class="ban-popup-head-row">
-          <div class="ban-popup-head-icon">🐙</div>
           <div class="ban-popup-head-text">
-            <h2>금어기 · 해제일 정보</h2>
+            <h2>금어기</h2>
             <p>수산자원관리법 시행령 [별표 1] 기준 · 매년 고시로 바뀌는 꽃게·고등어는 2026년 고시값</p>
           </div>
-          <button type="button" id="ban-popup-close" class="ban-popup-close">×</button>
+          <button type="button" id="ban-popup-close" class="ban-popup-close" aria-label="닫기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
         </div>
         <div id="ban-sea-tabs" class="ban-sea-tabs"></div>
         <div id="ban-month-tabs" class="ban-month-tabs"></div>
       </div>
       <div class="ban-popup-body">
         <div class="ban-headline-box">
-          <span class="ban-headline-icon">🎣</span>
           <div>
             <div id="ban-headline" class="ban-headline"></div>
             <div id="ban-subline" class="ban-subline"></div>
@@ -290,557 +122,68 @@
     </div>
   </div>
 </div>
+{% include '_ui_kit.html' %}
 
 <style>
-:root {
-  --ink: oklch(0.24 0.02 255);
-  --ink-soft: oklch(0.45 0.02 255);
-  --ink-softer: oklch(0.5 0.016 255);
-  --line: oklch(0.92 0.008 250);
-  --line-soft: oklch(0.94 0.006 250);
-  --bg-soft: oklch(0.965 0.006 250);
-  --accent: oklch(0.55 0.14 245);
-  --accent-2: oklch(0.46 0.13 225);
-  --green: oklch(0.58 0.13 155);
-  --amber: oklch(0.7 0.15 70);
-  --red: oklch(0.58 0.18 25);
+/* ① 고르기 */
+.hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 0 20px; }
+.ymd { display: grid; grid-template-columns: 1.35fr 1fr 1fr 52px; gap: 8px; padding: 14px 16px 0; }
+.ymd label, .ymd > button { height: 58px; border-radius: 16px; background: var(--soft); display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 15px; color: var(--sub); }
+.ymd input { border: 0; background: none; outline: 0 !important; text-align: right; font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; height: 100%; width: 28px; padding: 0; border-radius: 0; }
+.ymd .y input { width: 52px; }
+.ymd label:focus-within { outline: 2px solid var(--ac); background: #fff; }
+.ymd > button { background: var(--ac-soft); color: var(--ac); }
+.ymd.bad label { background: #fdeeee; }
+.info { margin: 0; padding: 10px 20px 0; font-size: 15px; color: var(--sub); min-height: 32px; } .info b { color: var(--ink); font-weight: 600; } .info.bad { color: var(--hot-deep); }
+.info .hol { color: var(--hot-deep); }
+.quick { padding: 10px 16px 18px; } #bulk { padding: 14px 16px; }
+.got { padding: 0 16px 16px; } .got p { margin: 0 4px 10px; font-size: 15px; color: var(--sub); } .got div { display: flex; flex-wrap: wrap; gap: 8px; }
+.got button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 14px; border-radius: 14px; background: var(--ac-soft); color: var(--ac-deep); font-weight: 600; font-size: 15px; } .got svg.i { width: 16px; height: 16px; }
+.go { position: sticky; bottom: var(--aft-bottom-bar); z-index: 5; padding: 10px 16px 12px; background: #fff; }
+/* 달력 */
+.cm { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; } .cm b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.cm button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; } .cm button:disabled { color: #c3cad4; cursor: default; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; row-gap: 2px; } .cal > span { font-size: 13px; color: var(--sub); padding: 4px 0 6px; }
+.cal button { height: 54px; border-radius: 16px; text-align: center; font-size: 17px; font-weight: 600; line-height: 1.2; } .cal small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
+.cal .sun { color: var(--hot); } .cal .satd { color: var(--ac-deep); } .cal button:disabled { color: #a3acb8; font-weight: 400; cursor: default; } .cal button:disabled small { visibility: hidden; }
+.cal [aria-pressed=true] { background: var(--ac); } .cal [aria-pressed=true], .cal [aria-pressed=true] small { color: #fff; }
+.note { margin: 12px 4px 0; font-size: 14px; color: var(--sub); }
+/* ② 결과 */
+.rt { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; background: #fff; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px 8px; }
+.rt > div { flex: 1; min-width: 0; } .rt h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; outline: 0; } .rt small { display: block; font-size: 14px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sum { padding: 10px 20px 0; } .sum p { margin: 0; font-size: 25px; font-weight: 700; letter-spacing: -.03em; line-height: 1.3; } .sum em { font-style: normal; color: var(--ac); } .sum small { display: block; font-size: 15px; color: var(--sub); margin-top: 2px; }
+.prog { height: 4px; border-radius: 4px; margin: 12px 20px 0; background: var(--line); overflow: hidden; } .prog i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--ac); transition: width .4s; }
+.missing { display: flex; align-items: center; gap: 12px; margin: 14px 16px 0; padding: 10px 10px 10px 16px; border-radius: 16px; background: #fdeeee; font-size: 15px; } .missing span { flex: 1; } .missing .tb { background: #fff; }
+.jump { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 60px); z-index: 5; background: #fff; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.jump > button[data-jump] { background: var(--soft); box-shadow: none; } .jump b { font-weight: 700; color: var(--ac-deep); margin-left: 5px; }
+.rl { padding: 0 12px 28px; } .rl h2 { margin: 0; padding: 22px 8px 6px; font-size: 16px; font-weight: 700; letter-spacing: -.01em; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 122px); } .rl h2 small { font-size: 14px; font-weight: 400; color: var(--sub); margin-left: 6px; }
+.co { margin: 8px 8px 0; font-size: 14px; color: var(--sub); }
+.nil { margin: 0; padding: 8px; font-size: 15px; color: var(--sub); }
+.s { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 9px 8px !important; border-radius: 16px; font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.s .t { flex: 1; min-width: 0; } .s .t span, .s small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .s small { font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
+.s em { font-style: normal; flex: none; font-size: 15px; font-weight: 500; color: var(--sub); }
+.s.ok em { font-size: 16px; font-weight: 600; color: var(--ac); } .s.ok em b { font-size: 27px; font-weight: 700; letter-spacing: -.03em; margin-right: 1px; } .s.ok.few em { color: var(--hot); }
+.s.off { min-height: 50px; font-weight: 400; font-size: 16px; color: var(--sub); }
+.s em.bell { display: flex; align-items: center; gap: 4px; color: var(--ac-deep); font-weight: 600; } .s em.bell svg.i { width: 18px; height: 18px; }
+.s.wait { color: var(--sub); font-weight: 500; } .s.wait em { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.s.err small { color: var(--hot-deep); } .s.err em { color: var(--ac-deep); font-weight: 600; }
+.pop .s { animation: pop .4s cubic-bezier(.2,.8,.2,1); } @keyframes pop { from { background: var(--ac-soft); opacity: .2; } }
+.num { font-size: 21px; font-weight: 700; margin: 0 4px 16px; letter-spacing: -.02em; } .num b { font-size: 46px; color: var(--ac); letter-spacing: -.04em; line-height: 1; margin-right: 3px; } .num.few b { color: var(--hot); }
+.pri .spin { border-color: #ffffff66; border-top-color: #fff; margin-right: 8px; }
+@media (hover: hover) { button.s:hover { background: var(--soft); } }
+@media (min-width: 769px) {
+  .rt { top: 69px; padding-top: 14px; } .jump { top: 133px; } .rl h2 { scroll-margin-top: 200px; }
 }
-
-.app-shell.status-shell {
-  min-height: 100vh;
-  padding-bottom: 40px;
-  background:
-    radial-gradient(1200px 600px at 50% -280px, oklch(0.93 0.04 245), transparent 70%),
-    oklch(0.975 0.006 250);
+@media (min-width: 900px) {
+  .pick { max-width: 1060px; margin: 0 auto; padding: 36px 28px; display: grid; grid-template-columns: 1fr 440px; grid-template-rows: auto auto 1fr; column-gap: 48px; }
+  .when { grid-column: 1; } .got { grid-column: 1; padding-top: 14px; } .go { grid-column: 1; position: static; }
+  .where { grid-column: 2; grid-row: 1 / span 3; } .where .map { border-radius: 24px; }
+  .quick { flex-wrap: wrap; } #bulk { padding: 14px 0; }
+  .hd { padding-top: 0; } .h1 { font-size: 29px; }
+  .result { max-width: 1060px; margin: 0 auto; padding: 0 28px; }
+  .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); column-gap: 20px; align-items: start; }
 }
-
-/* 헤더 (index.html 과 동일 패턴, 페이지별로 독립된 style 블록이라 복제한다) */
-.app-header {
-  position: sticky; top: 0; z-index: 40; backdrop-filter: blur(18px);
-  background: oklch(0.99 0.004 250 / 0.82); border-bottom: 1px solid var(--line);
-}
-.app-header-inner {
-  max-width: 1180px; margin: 0 auto; padding: 12px clamp(14px, 3vw, 28px);
-  display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
-}
-.brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 170px; }
-.brand-logo {
-  width: 38px; height: 38px; border-radius: 13px; flex: none;
-  background: linear-gradient(145deg, oklch(0.58 0.15 245), oklch(0.5 0.13 215));
-  display: grid; place-items: center; color: #fff; font-size: 19px; line-height: 1;
-  box-shadow: 0 6px 16px oklch(0.55 0.14 245 / 0.35);
-}
-.brand-text { min-width: 0; }
-.brand-title { font-size: 15px; font-weight: 750; letter-spacing: -0.4px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.header-spacer { flex: 1 1 0; min-width: 0; }
-.aux-links { display: flex; align-items: center; gap: 6px; flex: none; }
-.aux-links a {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
-  border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap;
-  background: oklch(0.95 0.03 245); color: oklch(0.4 0.13 245); transition: all 0.15s;
-}
-.aux-links a:hover { background: oklch(0.91 0.05 245); color: oklch(0.34 0.14 245); }
-.header-nav { display: flex; gap: 4px; padding: 4px; background: oklch(0.94 0.008 250); border-radius: 13px; flex: none; }
-.header-nav-btn {
-  height: 34px; padding: 0 15px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700;
-  white-space: nowrap; display: flex; align-items: center; color: var(--ink-soft); background: transparent;
-}
-.header-nav-btn.active { background: #fff; color: oklch(0.3 0.02 255); box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.14); }
-.header-nav-btn:hover { color: var(--accent); }
-/* 등록된 알림(감시) 개수 배지 - 나머지 글자보다 눈에 띄게 색을 다르게 준다 */
-.nav-watch-badge { margin-left: 3px; font-weight: 800; color: oklch(0.62 0.19 25); }
-/* 이 화면은 감시 상태 복원(restore())이 끝나야 배지가 채워지는데, 그동안
-   아무 표시가 없다가 갑자기 숫자가 나타났다("예약현황에서만 스피너가
-   안 돈다" 피드백) - index.html/weather.html과 같은 회전 스피너로
-   로딩 중임을 보여준다. */
-.nav-watch-badge.is-loading {
-  display: inline-block; width: 11px; height: 11px; margin-left: 6px; vertical-align: -1px;
-  border: 2px solid oklch(0.85 0.01 250); border-top-color: oklch(0.62 0.19 25);
-  border-radius: 50%; animation: navWatchSpin 0.7s linear infinite;
-}
-@keyframes navWatchSpin { to { transform: rotate(360deg); } }
-
-/* 메인 */
-.app-main { max-width: 1180px; margin: 0 auto; padding: clamp(16px, 3vw, 30px) clamp(14px, 3vw, 28px) 110px; }
-.page-title { margin: 0; font-size: clamp(22px, 4.4vw, 30px); font-weight: 800; letter-spacing: -1.1px; color: var(--ink); }
-.page-subtitle { margin: 6px 0 18px; font-size: 13.5px; color: var(--ink-soft); }
-
-.page-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-.ban-info-btn {
-  display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 18px; margin-top: 2px;
-  border-radius: 15px; border: 1px solid oklch(0.88 0.05 175); cursor: pointer; flex: none; white-space: nowrap;
-  background: linear-gradient(150deg, oklch(0.97 0.03 175), oklch(0.95 0.04 195)); color: oklch(0.33 0.08 180);
-  font-size: 13.5px; font-weight: 750; letter-spacing: -0.3px; transition: all 0.16s;
-  box-shadow: 0 4px 14px oklch(0.6 0.08 180 / 0.16);
-}
-.ban-info-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px oklch(0.6 0.08 180 / 0.24); }
-.ban-info-btn-icon { font-size: 17px; line-height: 1; }
-.ban-info-btn-badge {
-  font-size: 10.5px; font-weight: 780; padding: 2px 7px; border-radius: 99px;
-  background: oklch(0.52 0.1 175); color: #fff;
-}
-
-/* 필터 카드 공통 */
-.filter-card {
-  background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin-bottom: 12px;
-}
-.filter-card-title { font-size: 12px; font-weight: 750; color: oklch(0.5 0.02 255); letter-spacing: 0.2px; margin-bottom: 10px; }
-.filter-card-hint { font-weight: 600; color: var(--ink-softer); margin-left: 4px; }
-
-/* 날짜: 팝오버 커스텀 달력 */
-.date-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.date-picker-wrap { position: relative; }
-.date-btn {
-  display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px;
-  border-radius: 15px; cursor: pointer; font-size: 14.5px; font-weight: 700; letter-spacing: -0.3px;
-  white-space: nowrap; border: 1px solid var(--line); background: #fff; color: oklch(0.28 0.02 255);
-  box-shadow: 0 2px 8px oklch(0.5 0.02 250 / 0.05); transition: all 0.18s ease;
-}
-.date-btn.is-open {
-  border-color: transparent; color: #fff;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
-  box-shadow: 0 8px 20px oklch(0.55 0.14 245 / 0.3);
-}
-.date-btn-icon { font-size: 16px; line-height: 1; }
-.date-btn-caret { font-size: 13px; line-height: 1; opacity: 0.6; transition: transform 0.2s ease; }
-.date-btn.is-open .date-btn-caret { transform: rotate(180deg); }
-
-.cal-popover {
-  position: absolute; top: calc(100% + 10px); left: 0; z-index: 70;
-  width: min(324px, calc(100vw - 44px)); padding: 16px; border-radius: 22px;
-  background: oklch(0.995 0.002 250); border: 1px solid var(--line);
-  box-shadow: 0 18px 44px oklch(0.35 0.03 255 / 0.16);
-  animation: calPopIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-@keyframes calPopIn { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
-
-.cal-popover-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.cal-nav-btn {
-  width: 34px; height: 34px; border-radius: 12px; border: none; background: oklch(0.96 0.006 250);
-  color: oklch(0.4 0.02 255); font-size: 15px; cursor: pointer;
-}
-.cal-nav-btn:hover { background: oklch(0.92 0.01 250); }
-.cal-month-label { font-size: 15px; font-weight: 770; letter-spacing: -0.4px; color: var(--ink); }
-
-.cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 4px; }
-.cal-weekday { text-align: center; padding: 6px 0; font-size: 11.5px; font-weight: 700; color: oklch(0.5 0.012 255); }
-.cal-weekday-sun { color: oklch(0.62 0.15 25); }
-.cal-weekday-sat { color: oklch(0.58 0.11 250); }
-
-.cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-.cal-day {
-  height: 40px; border-radius: 13px; cursor: pointer; font-size: 14px; font-weight: 620;
-  border: 1px solid transparent; background: transparent; color: oklch(0.3 0.02 255); transition: all 0.15s ease;
-}
-.cal-day:disabled { visibility: hidden; pointer-events: none; }
-.cal-day.cal-day-sun { color: oklch(0.6 0.15 25); }
-.cal-day.cal-day-sat { color: oklch(0.55 0.11 250); }
-.cal-day.cal-day-past { color: oklch(0.78 0.012 255); }
-.cal-day.cal-day-holiday { color: oklch(0.58 0.17 25); font-weight: 780; }
-.cal-day.cal-day-today {
-  font-weight: 760; border-color: oklch(0.8 0.07 245); background: oklch(0.97 0.015 245); color: oklch(0.42 0.13 245);
-}
-.cal-day.cal-day-selected {
-  font-weight: 780; border-color: transparent; color: #fff;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
-  box-shadow: 0 6px 14px oklch(0.55 0.14 245 / 0.32);
-}
-
-.cal-popover-foot { display: flex; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.cal-foot-btn {
-  flex: 1; height: 40px; border-radius: 13px; border: 1px solid var(--line); background: #fff;
-  font-size: 13px; font-weight: 700; color: oklch(0.42 0.02 255); cursor: pointer;
-}
-.cal-foot-btn-primary {
-  border: none; color: #fff; font-weight: 740;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
-}
-
-.quick-date-btn {
-  display: inline-flex; align-items: center; height: 34px; padding: 0 13px; border-radius: 999px;
-  border: 1px solid var(--line); background: #fff; color: oklch(0.42 0.02 255); font-size: 12.5px;
-  font-weight: 650; cursor: pointer; white-space: nowrap;
-}
-.quick-date-btn:hover { border-color: oklch(0.7 0.09 245); }
-.btn-search {
-  height: 44px; padding: 0 20px; border-radius: 13px; border: none; cursor: pointer;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225)); color: #fff;
-  font-size: 14px; font-weight: 750; box-shadow: 0 8px 20px oklch(0.55 0.14 245 / 0.3);
-}
-.btn-search:disabled { background: oklch(0.9 0.008 250); color: oklch(0.45 0.02 255); box-shadow: none; cursor: not-allowed; }
-.search-blocked-hint { margin: 8px 0 0; text-align: center; font-size: 12.5px; font-weight: 650; color: var(--ink-soft); }
-.btn-search-full { width: 100%; }
-.search-submit { position: sticky; bottom: calc(var(--aft-bottom-bar) + 10px); z-index: 30; margin: 0 0 16px; }
-
-/* 지역/배 칩 (checkbox + label span, 로직은 기존 그대로, 시각만 칩) */
-.region-filter, .boat-filter { display: flex; flex-wrap: wrap; gap: 10px 7px; }
-.boat-filter { display: none; margin-top: 10px; }
-.boat-filter.is-open { display: flex; }
-.region-chip-label, .boat-chip-label { position: relative; cursor: pointer; }
-.region-chip-label input, .boat-chip-label input { position: absolute; opacity: 0; pointer-events: none; }
-.region-chip, .boat-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 999px;
-  border: 1px solid var(--line); background: #fff; color: oklch(0.42 0.02 255); font-size: 12.5px;
-  font-weight: 650; white-space: nowrap; transition: all 0.15s ease;
-}
-.region-chip-label:hover .region-chip, .boat-chip-label:hover .boat-chip { border-color: oklch(0.78 0.02 250); }
-.region-chip-count {
-  font-size: 11px; font-weight: 700; background: oklch(0.95 0.008 250); color: oklch(0.5 0.015 255);
-  padding: 1px 7px; border-radius: 99px;
-}
-.region-chip-input:checked + .region-chip {
-  border-color: transparent; background: var(--green); color: #fff; font-weight: 700;
-}
-.region-chip-input:checked + .region-chip .region-chip-count { background: oklch(1 0 0 / 0.22); color: #fff; }
-.region-chip-input:focus-visible + .region-chip, .boat-chip-input:focus-visible + .boat-chip {
-  outline: 2px solid var(--accent); outline-offset: 2px;
-}
-/* 보이는 크기는 34px 그대로, 눌리는 높이만 44px */
-.region-chip-label::before, .boat-chip-label::before { content: ''; position: absolute; inset: -5px 0; }
-.boat-chip-input:checked + .boat-chip { border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
-
-.boat-filter-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.boat-selected-summary { font-size: 12.5px; color: var(--ink-soft); font-weight: 600; }
-.boat-toggle-btn {
-  margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
-  border: 1px solid var(--line); border-radius: 9px; background: #fff; color: oklch(0.42 0.02 255);
-  font-size: 13px; cursor: pointer;
-}
-.boat-toggle-btn[aria-expanded="true"] { background: oklch(0.95 0.025 245); border-color: oklch(0.7 0.09 245); color: var(--accent); }
-
-/* 통계 카드 */
-.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
-.stat-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 13px 15px; }
-.stat-label { font-size: 11.5px; color: var(--ink-soft); font-weight: 620; }
-.stat-value { font-size: 24px; font-weight: 800; letter-spacing: -1px; color: var(--ink); }
-.stat-value-open { color: var(--green); }
-.stat-value-soon { color: var(--amber); }
-.stat-value-closed { color: oklch(0.6 0.02 255); }
-.stat-unit { font-size: 13px; font-weight: 600; color: var(--ink-softer); margin-left: 2px; }
-
-/* 통계 카드를 눌러서 그 상태만 결과에 필터링한다 - <button>이라 기본
-   스타일부터 리셋. 같은 카드를 다시 누르면 필터가 풀린다("조회 대상"은
-   filter=""로 언제나 전체 보기). */
-.stat-card-clickable {
-  cursor: pointer; text-align: left; font: inherit; width: 100%; display: block;
-  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
-}
-.stat-card-clickable[hidden] { display: none; }
-.stat-card-clickable:hover { border-color: oklch(0.75 0.02 250); }
-.stat-card-clickable.is-active {
-  border-color: var(--accent); background: oklch(0.97 0.02 245);
-  box-shadow: 0 0 0 1.5px var(--accent) inset;
-}
-
-/* 어종 필터 칩 - 지역 선택 칩과 같은 시각 언어, 다만 폼 체크박스가 아니라
-   버튼(서버 재조회 없이 이미 받은 결과를 클라이언트에서 다시 그린다). */
-.species-filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
-/* 처음엔 옅은 회색 12px라 옆의 진한 색 칩들 사이에서 거의 안 보였다
-   ("어종" 글자가 잘 안 보인다는 실제 피드백) - 다른 섹션 제목(font-weight
-   800)만큼 진하게, 배경 알약까지 둘러서 칩과 분리돼 보이게 한다. */
-.species-filter-label {
-  font-size: 12.5px; font-weight: 800; color: var(--ink); flex: none;
-  padding: 5px 10px; border-radius: 8px; background: oklch(0.93 0.01 250);
-}
-.species-chip-list { display: flex; gap: 6px; flex-wrap: wrap; }
-/* Claude Design v2 chip(on,200)/chipCount(on) 공식 그대로 - 꺼짐은 흰 배경+
-   테두리, 켜짐은 단색 채움(hue 200)+그림자. 기존엔 --accent 그라데이션을
-   썼는데, 목업은 칩마다 고유 hue의 solid fill이라 그쪽으로 맞춘다. */
-.species-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 33px; padding: 0 12px; border-radius: 999px;
-  border: 1px solid oklch(0.92 0.008 240); background: #fff; color: oklch(0.4 0.02 250);
-  font-size: 12.5px; font-weight: 680; letter-spacing: -0.2px; cursor: pointer; transition: all 0.15s;
-}
-.species-chip:hover { border-color: oklch(0.78 0.02 250); }
-.species-chip .species-chip-count {
-  font-size: 10.5px; font-weight: 740; color: oklch(0.5 0.015 250); background: oklch(0.955 0.006 250);
-  padding: 1px 6px; border-radius: 99px;
-}
-.species-chip.is-active {
-  border-color: transparent; color: #fff;
-  background: oklch(0.46 0.12 200); box-shadow: 0 3px 10px oklch(0.46 0.12 200 / 0.28);
-}
-.species-chip.is-active .species-chip-count { background: oklch(1 0 0 / 0.22); color: #fff; }
-.species-chip.is-disabled { opacity: 0.45; cursor: not-allowed; }
-
-/* 알림(Watch) 제어 - Claude Design v2("선박 관리 v2.dc.html") 303~311줄
-   공식: 얇은 teal 그라데이션 카드 + 상태별 알약 버튼 + 오른쪽 "알림 목록" 링크. */
-.push-row {
-  display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 11px 14px; margin: 4px 0 14px;
-  border-radius: 14px; border: 1px solid oklch(0.9 0.04 172);
-  background: linear-gradient(150deg, oklch(0.975 0.022 170), oklch(0.985 0.01 195));
-}
-.push-row-spacer { flex: 1 1 0; min-width: 0; }
-.push-btn {
-  display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 11px;
-  border: none; background: oklch(0.24 0.02 250); color: #fff; font-size: 12.5px; font-weight: 720; cursor: pointer;
-  transition: background-color .15s, box-shadow .15s; white-space: nowrap; flex: none;
-}
-.push-btn.on { background: var(--green); box-shadow: 0 3px 10px oklch(0.5 0.1 168 / 0.28); }
-.push-btn.on:before { content: '✓ '; }
-.push-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.push-btn.is-loading { display: inline-flex; align-items: center; gap: 7px; }
-.mini-spinner {
-  display: inline-block; width: 14px; height: 14px; border: 2px solid oklch(1 0 0 / 0.35);
-  border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite;
-}
-.push-test-btn {
-  height: 34px; padding: 0 12px; border: 1px solid oklch(1 0 0 / 0.6); background: oklch(1 0 0 / 0.55);
-  color: oklch(0.35 0.07 175); border-radius: 10px; cursor: pointer; font-size: 12.5px; font-weight: 650; flex: none;
-}
-.watch-status-text { font-size: 12.5px; font-weight: 620; color: oklch(0.42 0.045 180); min-width: 0; }
-.push-row-alerts-link {
-  display: inline-flex; align-items: center; height: 34px; padding: 0 13px; border-radius: 10px;
-  border: 1px solid oklch(0.86 0.05 172); background: oklch(1 0 0 / 0.7); font-size: 12px; font-weight: 700;
-  color: oklch(0.35 0.07 175); white-space: nowrap; flex: none;
-}
-.push-row-alerts-link:hover { background: #fff; color: oklch(0.3 0.08 175); }
-
-/* 감시 목록 칩 */
-.watch-list { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 14px 6px; padding: 8px 0; }
-.watch-chip {
-  display: inline-flex; align-items: center; gap: 10px; padding: 4px 8px 4px 10px;
-  border: 1px solid oklch(0.85 0.05 245); background: oklch(0.96 0.02 245); border-radius: 999px;
-  font-size: 12px; color: oklch(0.4 0.11 245); white-space: nowrap;
-}
-.watch-chip-x {
-  border: none; background: transparent; color: oklch(0.4 0.11 245); cursor: pointer; font-size: 13px;
-  line-height: 1; padding: 2px 4px; border-radius: 999px; position: relative;
-}
-.watch-chip-x::before { content: ''; position: absolute; inset: -14px -12px; }
-.watch-chip-x:hover { background: oklch(0.9 0.04 245); color: var(--red); }
-
-.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-
-/* 누락/재조회 안내 */
-.missing-notice {
-  margin: 8px 0; padding: 10px 12px; border: 1px solid oklch(0.8 0.13 80); background: oklch(0.97 0.04 85);
-  border-radius: 12px; font-size: 13.5px; color: oklch(0.42 0.1 60);
-}
-.retry-missing-btn {
-  margin-left: 8px; padding: 4px 10px; border: none; background: oklch(0.68 0.15 60); color: #fff;
-  border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 650;
-}
-.cache-notice { margin: 6px 0 10px; font-size: 12.5px; color: var(--ink-soft); }
-
-/* 제목/메타는 붙어 있고, 정렬 버튼만 오른쪽 끝으로 - 예전엔 justify-content:
-   space-between이 세 요소를 균등 간격으로 벌려놔서 "조회 결과"와 척수/날짜
-   텍스트 사이가 부자연스럽게 멀었다(실측 피드백). spacer로 정렬 버튼만
-   밀어낸다. */
-/* 조회가 끝나면 여기로 내려온다(revealResults) - 위에 붙어 있는 헤더에 가리지 않게 띄운다. */
-.results-header-row, .missing-notice { scroll-margin-top: 84px; }
-.results-title:focus { outline: none; }
-.results-header-row { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 4px 0 12px; }
-.results-title { margin: 0; font-size: 17px; font-weight: 780; letter-spacing: -0.4px; color: var(--ink); }
-.results-meta { font-size: 12.5px; font-weight: 660; color: oklch(0.5 0.015 250); }
-.results-header-spacer { flex: 1 1 0; min-width: 0; }
-
-/* 결과 정렬 세그먼트 버튼 (헤더 탭과 같은 시각 언어: pill 컨테이너 + 활성 흰 배경) */
-.sort-toggle { display: flex; gap: 4px; padding: 4px; background: oklch(0.94 0.008 250); border-radius: 13px; flex: none; }
-.sort-toggle-btn {
-  height: 32px; padding: 0 14px; border-radius: 10px; border: none; font-size: 12.5px; font-weight: 700;
-  white-space: nowrap; color: var(--ink-soft); background: transparent; cursor: pointer;
-}
-.sort-toggle-btn.is-active { background: #fff; color: oklch(0.3 0.02 255); box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.14); }
-.sort-toggle-btn:hover { color: var(--accent); }
-
-/* 결과 카드 그리드 - Claude Design 목업은 330px 기준(운항시간 칩까지 얹혀도
-   여유가 있다). 여기도 맞춰 넓혔다(280px는 시간 칩 나오기 전 값). */
-.results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 11px; }
-.result-card {
-  background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 15px 16px;
-  box-shadow: 0 2px 10px oklch(0.5 0.02 250 / 0.04);
-}
-.result-card-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.region-badge {
-  font-size: 10.5px; font-weight: 750; color: oklch(0.48 0.12 245); background: oklch(0.94 0.03 245);
-  padding: 3px 8px; border-radius: 7px;
-}
-.port-text { font-size: 11.5px; font-weight: 620; color: var(--ink-soft); }
-.mulddae-badge {
-  font-size: 10.5px; font-weight: 750; color: oklch(0.5 0.1 195); background: oklch(0.94 0.035 195);
-  padding: 3px 8px; border-radius: 7px;
-}
-.fleet-badge {
-  font-size: 10.5px; font-weight: 780; color: oklch(0.4 0.09 285); background: oklch(0.95 0.03 285);
-  padding: 3px 8px; border-radius: 7px; white-space: nowrap;
-}
-.status-badge {
-  flex: none; display: inline-block; max-width: 60%; padding: 4px 11px; border-radius: 99px;
-  font-size: 12px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff;
-}
-.badge-available { background: var(--green); }
-.badge-closed { background: oklch(0.3 0.02 255); }
-.badge-danger { background: var(--red); }
-.badge-unknown { background: oklch(0.92 0.008 250); color: oklch(0.4 0.02 255); }
-.badge-maintenance { background: oklch(0.85 0.01 250); color: oklch(0.45 0.015 255); }
-
-.result-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.result-ship-name { margin: 0; font-size: 16.5px; font-weight: 760; letter-spacing: -0.4px; color: var(--ink); }
-.tide-tag { font-weight: 600; color: var(--ink-softer); font-size: 12.5px; }
-/* 갈 수 있는지 판단하는 숫자라 카드에서 가장 크게 보인다. */
-.seat-count { flex: none; font-size: 12.5px; font-weight: 650; color: var(--ink-soft); white-space: nowrap; }
-.seat-count b { font-size: 24px; font-weight: 800; letter-spacing: -0.8px; line-height: 1; margin: 0 1px 0 2px; font-variant-numeric: tabular-nums; }
-.seat-count-open b { color: oklch(0.47 0.12 155); }
-.seat-count-soon b { color: oklch(0.52 0.13 55); }
-
-/* 배 등록 시 입력한 비고. 길이 제한을 두는 대신(등록 화면에서 뭘 써도
-   되게) 카드에선 2줄로 잘라 보여준다. 데스크톱은 title(hover 툴팁)로,
-   모바일은 hover가 없어(실측 피드백: "예약현황에서도 비고정보가 짤려서
-   보이네") 2줄을 넘겨 실제로 잘리는 카드에만 "더보기" 버튼을 따로 붙여
-   탭으로 펼치고 접을 수 있게 한다 - index.html 배 목록 카드의 비고와
-   같은 패턴. */
-.result-card-note {
-  margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-softer);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.result-card-note.is-expanded { -webkit-line-clamp: unset; overflow: visible; }
-.result-card-note-toggle {
-  display: block; margin: 2px 0 0; padding: 0; border: none; background: none;
-  font-size: 11px; font-weight: 700; color: var(--accent); cursor: pointer;
-}
-/* index.html과 같은 원인: display:block이 브라우저 기본 [hidden]{display:none}
-   규칙을 author 스타일 우선순위로 덮어써서 toggle.hidden=true가 화면엔
-   반영되지 않았다. 더 높은 우선순위로 명시해 되살린다. */
-.result-card-note-toggle[hidden] { display: none; }
-.result-card-note-toggle:hover { text-decoration: underline; }
-
-/* 마감·미운항: 정보는 그대로 두고 여백과 이름 크기만 줄인다. */
-.result-card.is-closed { padding: 11px 14px; background: oklch(0.99 0.003 250); box-shadow: none; }
-.result-card.is-closed .result-card-meta { margin-bottom: 4px; }
-.result-card.is-closed .result-ship-name { font-size: 15px; color: oklch(0.38 0.02 255); }
-.result-card.is-closed .result-card-actions { margin-top: 8px; }
-.result-card.is-closed .result-card-note { -webkit-line-clamp: 1; }
-.result-card.is-closed .result-card-note.is-expanded { -webkit-line-clamp: unset; }
-
-.fish-tag { font-size: 12px; font-weight: 650; color: oklch(0.55 0.18 25); }
-/* 예약 링크: 글자 링크처럼 보여 눌러지는 줄 몰랐다 - 테두리·배경이 있는 버튼 모양, 터치 높이 36px */
-.result-link {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 0 16px; margin-left: auto; flex: none; position: relative;
-  border-radius: 12px; border: 1px solid oklch(0.85 0.06 245); background: oklch(0.96 0.025 245);
-  font-size: 13.5px; font-weight: 750; color: var(--accent); white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.result-link:hover, .result-link:focus-visible { background: var(--accent); border-color: transparent; color: #fff; }
-
-.result-card-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-.btn-popup {
-  position: relative; flex: none; height: 36px; padding: 0 12px; border: 1px solid oklch(0.87 0.04 195); border-radius: 12px;
-  background: #fff; color: oklch(0.42 0.08 200); font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
-}
-.btn-popup:hover { background: oklch(0.96 0.02 195); }
-/* 36px 로 보이는 버튼들의 눌리는 높이를 44px 로 맞춘다. */
-.btn-popup::before, .result-link::before, .bell-toggle::before { content: ''; position: absolute; inset: -4px 0; }
-
-/* 빈자리 알림 버튼(buildWatchToggle). 받을 수 있음 / 켜짐 두 상태만 버튼이고, 이미
-   예약되는 배는 버튼 대신 이유(.bell-none)를 글자로 적는다. */
-.bell-toggle {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; height: 36px; padding: 0 12px;
-  border-radius: 12px; border: 1px solid oklch(0.82 0.02 250); background: #fff; color: oklch(0.36 0.02 255);
-  font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; user-select: none;
-  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
-}
-.bell-toggle input.watch-checkbox { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
-.bell-toggle:hover { border-color: oklch(0.52 0.1 168); }
-.bell-toggle:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.bell-toggle.bell-on { border-color: oklch(0.52 0.1 168); background: oklch(0.95 0.035 168); color: oklch(0.3 0.08 168); }
-.bell-none { font-size: 12px; font-weight: 650; color: var(--ink-soft); white-space: nowrap; }
-
-/* 선단(한 배 URL이 여러 척을 내놓는 경우) - 카드 하나에 배별 행을 나열하고
-   각자 따로 알림을 걸 수 있게 압축 토글을 붙인다. */
-.fleet-ship-list {
-  margin: 10px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-}
-/* 어종(fish) 텍스트가 짧은 단어일 거라 가정하고 white-space:nowrap만 줬는데,
-   실제로는 원본 사이트가 "주꾸미낚시 출조합니다. - 신중히 예약..." 같은
-   공지 문장을 어종 칸에 넣어 보내는 경우가 있다(예: 변산레저낚시/카이저호).
-   nowrap만 있고 잘라내는 처리가 없으면 그 긴 텍스트가 카드 밖으로 넘치고,
-   같은 줄의 배 이름(min-width:0)이 극단적으로 눌려 글자 단위로
-   세로 줄바꿈되는 2차 문제까지 생겼다. 어종에 상한 폭 + 말줄임표를 주고,
-   배 이름도 명시적으로 한 줄 말줄임 처리해 둘 다 카드 폭을 넘지 않게 한다. */
-/* 운항시간 칩을 붙이면서 배 이름 한 줄에 이름+시간+어종+자리+알림 5개가
-   전부 끼어 이름이 "힐...", "레드..." 처럼 잘리는 문제가 생겼다(실측
-   피드백, Claude Design 목업과 비교 스크린샷). 목업처럼 grid로 바꿔
-   1열(이름+시간, 그 아래 어종)은 남는 폭을 전부 갖고, 자리 pill/알림
-   버튼만 별도 열로 뺐다 - 한 줄에 부대끼는 요소 수를 줄이는 게 폭을
-   늘리는 것보다 근본적인 해결이다(카드 자체도 조금 더 넓혔다,
-   .results-grid 참고). */
-.fleet-ship-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto 104px;
-  align-items: center; gap: 9px; min-width: 0; min-height: 46px; padding: 6px 0;
-}
-/* 배경색은 쓰지 않는다. 배 이름에서 뽑은 색이 상태 색(여유=초록, 임박=노랑)처럼 보였다 -
-   행은 구분선으로 나누고 색은 상태 글자에만 쓴다. */
-.fleet-ship-row + .fleet-ship-row { border-top: 1px solid var(--line-soft); }
-.fleet-ship-row > :last-child { justify-self: end; }
-.fleet-ship-main { min-width: 0; }
-.fleet-ship-name-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.fleet-ship-meta-line { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 2px; }
-.fleet-ship-name {
-  font-size: 13px; font-weight: 730; color: var(--ink); min-width: 0;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.fleet-ship-fish {
-  font-size: 11px; font-weight: 650; color: oklch(0.55 0.18 25); min-width: 0; flex: 0 1 auto;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.fleet-ship-duration { font-size: 10.5px; font-weight: 620; color: var(--ink-softer); white-space: nowrap; flex: none; }
-.fleet-ship-seat { font-size: 12.5px; font-weight: 720; color: var(--ink-soft); white-space: nowrap; flex: none; }
-.fleet-ship-seat-open { font-size: 14px; font-weight: 800; color: oklch(0.47 0.12 155); }
-.fleet-ship-seat-soon { font-size: 14px; font-weight: 800; color: oklch(0.52 0.13 55); }
-
-/* 운항시간 칩 - sunsang24(*.sunsang24.com/ship/schedule_fleet) 계열 선사가
-   등록한 경우에만 존재한다(실측: 약 70%). 선단 카드의 배별 행과 단일 배
-   카드 헤더 양쪽에서 재사용한다(buildShiptimeChip()). 톤 색상은 seatPill/
-   상태 배지와 같은 statusBucket() 분류를 그대로 따라 화면 안에서 색 의미가
-   갈리지 않게 한다. */
-.shiptime-chip {
-  display: inline-flex; align-items: center; gap: 4px; flex: none;
-  height: 20px; padding: 0 7px; border-radius: 6px;
-  font-size: 10.5px; font-weight: 740; letter-spacing: -0.1px;
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-.shiptime-chip-open { background: oklch(0.93 0.05 158); color: oklch(0.34 0.09 162); }
-.shiptime-chip-soon { background: oklch(0.95 0.05 78); color: oklch(0.42 0.1 62); }
-.shiptime-chip-closed, .shiptime-chip-unknown { background: oklch(0.94 0.008 240); color: oklch(0.44 0.02 250); }
-.result-name-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
-
-/* 선단 카드 하단 "전체 알림" 마스터 토글은 삭제했다(사용자 결정) - 감시
-   등록이 서버에 실제 반영되는 게 화면에 보이는 것보다 늦어서, 배 여럿을
-   한 번에 걸면 어느 게 실제로 걸렸는지 체감상 혼란스러웠다("sync가 너무
-   늦게 반영"). 배별 알림은 fleet-ship-row 안의 개별 토글(buildWatchToggle)
-   로만 켜고 끈다.
-
-   그 원인 자체(Watch.applyServerState가 응답 하나로 allWatches 전체를
-   덮어써서, 다른 배의 아직 안 끝난 낙관적 반영을 지워버리던 것)는 이 마스터
-   토글을 없앤 시점엔 못 고쳤었다 - 그런데 개별 토글을 연달아 눌러도 같은
-   증상이 재현된다는 사용자 리포트로 뒤늦게 진짜 원인을 찾아 고쳤다
-   (Watch.patchWatch, 이번 요청이 확정한 한 건만 patch). 이제 여러 배를
-   빠르게 연달아 켜도 서로의 상태를 건드리지 않으니, 이 마스터 토글을 다시
-   붙이는 것도 고려할 수 있다. */
-
-.empty-results {
-  grid-column: 1 / -1; text-align: center; padding: 56px 20px; background: #fff;
-  border: 1px dashed oklch(0.88 0.01 250); border-radius: 20px; color: var(--ink-softer); font-size: 13.5px; line-height: 1.7;
-}
-
-/* 로딩 오버레이 */
-@keyframes spin { to { transform: rotate(360deg); } }
-.loading-overlay {
-  display: none; position: fixed; inset: 0; z-index: 9999; background: oklch(1 0 0 / 0.85);
-  align-items: center; justify-content: center;
-}
-.loading-overlay-inner { text-align: center; }
-.spinner {
-  width: 56px; height: 56px; border: 6px solid var(--line); border-top-color: var(--accent);
-  border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 14px;
-}
-.loading-msg { font-size: 16px; color: var(--accent); font-weight: 750; text-align: center; }
-.dismiss-overlay-btn {
-  display: none; margin-top: 14px; padding: 6px 14px; border: 1px solid var(--line); background: #fff;
-  color: var(--ink-soft); border-radius: 9px; cursor: pointer; font-size: 13px;
-}
+@media (prefers-reduced-motion: reduce) { .pop .s { animation: none; } }
 
 /* 날씨/물때 팝업 (원본 유지, 색만 토큰화) */
 .weather-popup {
@@ -852,7 +195,7 @@
   border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); max-height: 92vh; overflow: visible;
 }
 .popup-header {
-  background: linear-gradient(135deg,#06b6d4 0%,#0e7490 100%); color: #fff; padding: 20px;
+  background: #fff; color: var(--ink); padding: 20px;
   border-radius: 18px 18px 0 0; display: flex; justify-content: space-between; align-items: center;
 }
 .popup-header h3 { margin: 0; font-size: 22px; font-weight: 750; }
@@ -876,7 +219,7 @@
 
 .tide-hero {
   position: relative; overflow: hidden; border-radius: 16px; padding: 15px 16px; color: #fff;
-  background: linear-gradient(150deg, oklch(0.4 0.1 245), oklch(0.29 0.07 240));
+  background: var(--ink);
 }
 .tide-hero-glow {
   position: absolute; top: -28px; right: -22px; width: 130px; height: 130px; border-radius: 99px;
@@ -886,75 +229,75 @@
 .tide-hero-moon { width: 36px; height: 36px; flex: none; border-radius: 99px; background: oklch(1 0 0 / 0.14); display: grid; place-items: center; font-size: 18px; line-height: 1; }
 .tide-hero-name-row { display: flex; align-items: baseline; gap: 5px; }
 .tide-hero-name { font-size: 24px; font-weight: 820; letter-spacing: -1.1px; line-height: 1; white-space: nowrap; }
-.tide-hero-label { font-size: 11.5px; font-weight: 640; opacity: 0.8; white-space: nowrap; }
-.tide-hero-phase { font-size: 11px; font-weight: 600; opacity: 0.82; margin-top: 3px; white-space: nowrap; }
+.tide-hero-label { font-size: 13px; font-weight: 640; opacity: 0.8; white-space: nowrap; }
+.tide-hero-phase { font-size: 13px; font-weight: 600; opacity: 0.82; margin-top: 3px; white-space: nowrap; }
 .tide-hero-flow { position: relative; margin-top: 13px; }
 .tide-flow-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.tide-flow-label { flex: none; font-size: 11px; font-weight: 640; opacity: 0.8; white-space: nowrap; }
-.tide-flow-grade { flex: none; font-size: 10px; font-weight: 800; letter-spacing: 0.3px; padding: 3px 8px; border-radius: 7px; white-space: nowrap; color: #fff; }
+.tide-flow-label { flex: none; font-size: 13px; font-weight: 640; opacity: 0.8; white-space: nowrap; }
+.tide-flow-grade { flex: none; font-size: 13px; font-weight: 800; letter-spacing: 0.3px; padding: 3px 8px; border-radius: 7px; white-space: nowrap; color: #fff; }
 .tide-flow-pct { font-size: 15px; font-weight: 800; letter-spacing: -0.5px; white-space: nowrap; }
 .tide-flow-track { height: 8px; border-radius: 99px; background: oklch(1 0 0 / 0.16); overflow: hidden; }
 .tide-flow-fill { height: 100%; border-radius: 99px; }
-.tide-flow-hint { font-size: 10.5px; font-weight: 620; line-height: 1.55; opacity: 0.82; margin-top: 8px; }
+.tide-flow-hint { font-size: 13px; font-weight: 620; line-height: 1.55; opacity: 0.82; margin-top: 8px; }
 
 .tide-card { border-radius: 16px; padding: 14px 15px; background: #fff; border: 1px solid oklch(0.925 0.008 240); }
-.tide-card-title { font-size: 11px; font-weight: 740; letter-spacing: 0.2px; color: oklch(0.5 0.015 250); margin-bottom: 10px; }
+.tide-card-title { font-size: 13px; font-weight: 740; letter-spacing: 0.2px; color: oklch(0.5 0.015 250); margin-bottom: 10px; }
 .tide-events { display: flex; flex-direction: column; gap: 5px; }
 .tide-event-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 11px; }
-.tide-event-tag { flex: none; font-size: 10px; font-weight: 780; padding: 4px 8px; border-radius: 7px; white-space: nowrap; color: #fff; }
+.tide-event-tag { flex: none; font-size: 13px; font-weight: 780; padding: 4px 8px; border-radius: 7px; white-space: nowrap; color: #fff; }
 .tide-event-time { font-size: 14px; font-weight: 800; letter-spacing: -0.4px; white-space: nowrap; }
-.tide-event-level { font-size: 11px; font-weight: 660; color: oklch(0.5 0.015 250); white-space: nowrap; }
-.tide-event-delta { margin-left: auto; flex: none; font-size: 11px; font-weight: 760; white-space: nowrap; }
+.tide-event-level { font-size: 13px; font-weight: 660; color: oklch(0.5 0.015 250); white-space: nowrap; }
+.tide-event-delta { margin-left: auto; flex: none; font-size: 13px; font-weight: 760; white-space: nowrap; }
 
 .tide-sea-row { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 11px; margin-bottom: 7px; }
 .tide-sea-icon { font-size: 15px; line-height: 1; flex: none; }
-.tide-sea-label { font-size: 10.5px; font-weight: 680; color: oklch(0.5 0.015 250); white-space: nowrap; }
+.tide-sea-label { font-size: 13px; font-weight: 680; color: oklch(0.5 0.015 250); white-space: nowrap; }
 .tide-sea-value { font-size: 13.5px; font-weight: 800; letter-spacing: -0.4px; white-space: nowrap; }
-.tide-sea-badge { margin-left: auto; flex: none; font-size: 10.5px; font-weight: 780; padding: 4px 9px; border-radius: 99px; white-space: nowrap; color: #fff; }
+.tide-sea-badge { margin-left: auto; flex: none; font-size: 13px; font-weight: 780; padding: 4px 9px; border-radius: 99px; white-space: nowrap; color: #fff; }
 .tide-sunmoon { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tide-sunmoon-item { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 11px; }
 .tide-sunmoon-icon { font-size: 13px; line-height: 1; flex: none; }
-.tide-sunmoon-label { font-size: 10px; font-weight: 680; color: oklch(0.5 0.015 250); white-space: nowrap; }
-.tide-sunmoon-time { font-size: 12.5px; font-weight: 790; letter-spacing: -0.3px; white-space: nowrap; }
+.tide-sunmoon-label { font-size: 13px; font-weight: 680; color: oklch(0.5 0.015 250); white-space: nowrap; }
+.tide-sunmoon-time { font-size: 13px; font-weight: 790; letter-spacing: -0.3px; white-space: nowrap; }
 
 .tide-table-card { background: #fff; border: 1px solid oklch(0.925 0.008 240); border-radius: 16px; overflow: hidden; margin-bottom: 11px; }
 .tide-table-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 13px 15px 10px; }
 .tide-table-title { font-size: 13px; font-weight: 780; letter-spacing: -0.4px; white-space: nowrap; }
-.tide-table-meta { font-size: 10.5px; font-weight: 640; color: oklch(0.6 0.015 250); white-space: nowrap; }
+.tide-table-meta { font-size: 13px; font-weight: 640; color: oklch(0.6 0.015 250); white-space: nowrap; }
 .tide-table-scroll { overflow-x: auto; overflow-y: hidden; }
 .tide-table-inner { min-width: 600px; }
 .tide-table-header-row {
   display: grid; grid-template-columns: 56px 104px 56px 112px 78px; gap: 10px; padding: 8px 15px;
-  background: oklch(0.978 0.004 240); font-size: 10.5px; font-weight: 740; letter-spacing: 0.2px; color: oklch(0.5 0.015 250);
+  background: oklch(0.978 0.004 240); font-size: 13px; font-weight: 740; letter-spacing: 0.2px; color: oklch(0.5 0.015 250);
 }
 .tide-table-header-row.has-rain { grid-template-columns: 56px 104px 56px 112px 70px 64px; }
 .tide-hour-row {
   display: grid; grid-template-columns: 56px 104px 56px 112px 78px; gap: 10px; align-items: center; padding: 9px 15px;
-  border-top: 1px solid oklch(0.965 0.006 240); font-size: 12px;
+  border-top: 1px solid oklch(0.965 0.006 240); font-size: 13px;
 }
 .tide-hour-row.has-rain { grid-template-columns: 56px 104px 56px 112px 70px 64px; }
 .tide-hour-row:nth-child(even) { background: oklch(0.99 0.002 240); }
-.tide-hour-time { font-size: 12px; font-weight: 740; white-space: nowrap; }
+.tide-hour-time { font-size: 13px; font-weight: 740; white-space: nowrap; }
 .tide-hour-weather { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .tide-hour-weather img { width: 18px; height: 18px; flex: none; }
-.tide-hour-weather span { font-size: 11px; font-weight: 660; color: oklch(0.46 0.015 250); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tide-hour-weather span { font-size: 13px; font-weight: 660; color: oklch(0.46 0.015 250); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tide-hour-temp { font-size: 13.5px; font-weight: 790; letter-spacing: -0.4px; text-align: right; white-space: nowrap; }
 .tide-hour-wind { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.tide-hour-wind-arrow { flex: none; display: inline-block; font-size: 10px; line-height: 1; }
-.tide-hour-wind-dir { font-size: 11px; font-weight: 700; white-space: nowrap; }
-.tide-hour-wind-speed { font-size: 10.5px; font-weight: 740; padding: 2px 7px; border-radius: 99px; white-space: nowrap; color: #fff; }
-.tide-hour-wave { text-align: right; font-size: 12px; font-weight: 770; white-space: nowrap; }
-.tide-hour-rain { text-align: right; font-size: 11.5px; font-weight: 660; color: oklch(0.5 0.015 250); white-space: nowrap; }
+.tide-hour-wind-arrow { flex: none; display: inline-block; font-size: 13px; line-height: 1; }
+.tide-hour-wind-dir { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.tide-hour-wind-speed { font-size: 13px; font-weight: 740; padding: 2px 7px; border-radius: 99px; white-space: nowrap; color: #fff; }
+.tide-hour-wave { text-align: right; font-size: 13px; font-weight: 770; white-space: nowrap; }
+.tide-hour-rain { text-align: right; font-size: 13px; font-weight: 660; color: oklch(0.5 0.015 250); white-space: nowrap; }
 
 .tide-windy-card { background: #fff; border: 1px solid oklch(0.925 0.008 240); border-radius: 16px; overflow: hidden; }
 .tide-windy-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 13px 15px 11px; }
 .tide-windy-title { font-size: 13px; font-weight: 780; letter-spacing: -0.4px; white-space: nowrap; }
 .tide-windy-tabs { display: flex; gap: 2px; padding: 3px; background: oklch(0.945 0.006 240); border-radius: 10px; flex: none; margin-left: auto; }
-.tide-windy-tab { height: 30px; padding: 0 13px; border-radius: 8px; border: none; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; background: transparent; color: oklch(0.5 0.015 250); }
+.tide-windy-tab { height: 30px; padding: 0 13px; border-radius: 8px; border: none; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; background: transparent; color: oklch(0.5 0.015 250); }
 .tide-windy-tab.active { background: #fff; color: oklch(0.26 0.02 250); box-shadow: 0 1px 3px oklch(0.4 0.02 240 / 0.16); }
 .tide-windy-frame-wrap { height: clamp(240px, 34vw, 340px); background: oklch(0.3 0.05 250); }
 .tide-windy-frame-wrap iframe { width: 100%; height: 100%; border: none; display: block; }
-.tide-windy-missing { padding: 30px 15px; text-align: center; color: oklch(0.5 0.015 250); font-size: 12.5px; }
+.tide-windy-missing { padding: 30px 15px; text-align: center; color: oklch(0.5 0.015 250); font-size: 13px; }
 
 @media (max-width: 900px) {
   .tide-widget { height: 80vh; }
@@ -967,12 +310,10 @@
   .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .stats-grid.has-unknown { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stat-card { padding: 10px 11px; border-radius: 14px; }
-  .stat-label { font-size: 11px; white-space: nowrap; letter-spacing: -0.3px; }
   .stat-value { font-size: 21px; }
   .popup-content { max-width: 98vw; margin: 16px auto; border-radius: 12px; }
   .popup-header { padding: 14px; border-radius: 12px 12px 0 0; }
   .popup-header h3 { font-size: 17px; }
-  .ban-info-btn span:not(.ban-info-btn-icon) { font-size: 12.5px; }
 }
 
 /* ====== 금어기 · 해제일 정보 팝업 ====== */
@@ -987,17 +328,12 @@
 }
 .ban-popup-head {
   flex: none; padding: 20px clamp(16px, 2.5vw, 26px) 0;
-  background: linear-gradient(165deg, oklch(0.96 0.035 185), oklch(0.99 0.006 240) 78%);
+  background: #fff;
 }
 .ban-popup-head-row { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
-.ban-popup-head-icon {
-  width: 50px; height: 50px; flex: none; border-radius: 17px; display: grid; place-items: center; font-size: 25px;
-  background: linear-gradient(145deg, oklch(0.62 0.12 180), oklch(0.52 0.11 205));
-  box-shadow: 0 8px 20px oklch(0.55 0.1 190 / 0.32);
-}
 .ban-popup-head-text { flex: 1; min-width: 180px; }
 .ban-popup-head-text h2 { margin: 0; font-size: clamp(19px, 3vw, 23px); font-weight: 820; letter-spacing: -0.9px; }
-.ban-popup-head-text p { margin: 5px 0 0; font-size: 12.5px; color: oklch(0.48 0.02 240); font-weight: 600; }
+.ban-popup-head-text p { margin: 5px 0 0; font-size: 13px; color: oklch(0.48 0.02 240); font-weight: 600; }
 .ban-popup-close {
   flex: none; border: none; background: oklch(1 0 0 / 0.7); width: 36px; height: 36px; border-radius: 12px;
   font-size: 17px; color: oklch(0.4 0.02 255); cursor: pointer;
@@ -1010,12 +346,12 @@
   border: 1px solid oklch(0.9 0.012 230); background: oklch(1 0 0 / 0.75); color: oklch(0.38 0.03 235);
 }
 .ban-sea-tab .ban-sea-tab-badge {
-  font-size: 10.5px; font-weight: 780; padding: 1px 7px; border-radius: 99px;
+  font-size: 13px; font-weight: 780; padding: 1px 7px; border-radius: 99px;
   background: oklch(0.94 0.01 235); color: oklch(0.5 0.02 240);
 }
 .ban-sea-tab.is-active {
-  border-color: transparent; color: #fff; box-shadow: 0 6px 16px oklch(0.55 0.11 195 / 0.3);
-  background: linear-gradient(145deg, oklch(0.55 0.12 190), oklch(0.47 0.11 210));
+  border-color: transparent; color: #fff;
+  background: var(--ink);
 }
 .ban-sea-tab.is-active .ban-sea-tab-badge { background: oklch(1 0 0 / 0.24); color: #fff; }
 .ban-month-tabs { display: flex; gap: 5px; overflow-x: auto; padding: 14px 0 12px; scrollbar-width: none; }
@@ -1026,24 +362,23 @@
 }
 .ban-month-tab-label { font-size: 13px; font-weight: 790; line-height: 1; }
 .ban-month-tab-dot {
-  font-size: 10px; font-weight: 740; padding: 1px 6px; border-radius: 99px;
+  font-size: 13px; font-weight: 740; padding: 1px 6px; border-radius: 99px;
   background: oklch(0.95 0.006 250); color: oklch(0.5 0.012 255);
 }
 .ban-month-tab-dot.has-open { background: oklch(0.93 0.06 160); color: oklch(0.36 0.09 160); }
 .ban-month-tab.is-active {
-  border-color: transparent; color: #fff; box-shadow: 0 8px 20px oklch(0.55 0.14 245 / 0.28);
-  background: linear-gradient(150deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
+  border-color: transparent; color: #fff;
+  background: var(--ac);
 }
 .ban-month-tab.is-active .ban-month-tab-dot { background: oklch(1 0 0 / 0.22); color: #fff; }
 .ban-popup-body { flex: 1; overflow-y: auto; padding: 18px clamp(16px, 2.5vw, 26px) 24px; }
 .ban-headline-box {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; padding: 13px 15px;
-  border-radius: 16px; background: linear-gradient(150deg, oklch(0.95 0.05 160), oklch(0.97 0.02 190));
-  border: 1px solid oklch(0.88 0.06 165);
+  border-radius: 16px; background: var(--soft);
+
 }
-.ban-headline-icon { font-size: 20px; line-height: 1; }
-.ban-headline { font-size: 14px; font-weight: 780; letter-spacing: -0.4px; color: oklch(0.3 0.08 165); }
-.ban-subline { font-size: 12px; font-weight: 620; color: oklch(0.42 0.05 175); margin-top: 2px; }
+.ban-headline { font-size: 14px; font-weight: 780; letter-spacing: -0.4px; color: var(--ink); }
+.ban-subline { font-size: 13px; font-weight: 620; color: var(--sub); margin-top: 2px; }
 .ban-block { margin-bottom: 20px; }
 .ban-block:last-child { margin-bottom: 0; }
 .ban-block-title { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 780; letter-spacing: -0.3px; }
@@ -1051,31 +386,31 @@
 .ban-dot-open { background: oklch(0.6 0.14 155); }
 .ban-dot-closed { background: oklch(0.72 0.16 70); }
 .ban-dot-free { background: oklch(0.72 0.03 250); }
-.ban-block-count { font-size: 11px; font-weight: 700; color: oklch(0.5 0.015 255); }
+.ban-block-count { font-size: 13px; font-weight: 700; color: oklch(0.5 0.015 255); }
 .ban-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 11px; }
 .ban-card {
   background: #fff; border-radius: 18px; padding: 15px 16px; border: 1px solid oklch(0.92 0.008 250);
   box-shadow: 0 2px 10px oklch(0.5 0.02 250 / 0.04);
 }
-.ban-card.is-open { border-color: oklch(0.84 0.08 158); box-shadow: 0 8px 22px oklch(0.6 0.12 158 / 0.14); }
+.ban-card.is-open { border-color: oklch(0.84 0.08 158); }
 .ban-card-head { display: flex; align-items: center; gap: 11px; }
 .ban-card-avatar {
   position: relative; width: 50px; height: 50px; flex: none; border-radius: 17px; display: grid; place-items: center;
   font-size: 24px; background: oklch(0.94 0.05 var(--hue, 210)); border: 1px solid oklch(0.88 0.06 var(--hue, 210));
 }
 .ban-card-name { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 780; letter-spacing: -0.4px; }
-.ban-card-sea { font-size: 11.5px; font-weight: 650; color: oklch(0.5 0.015 255); margin-top: 2px; }
-.ban-card-tag { flex: none; font-size: 10.5px; font-weight: 770; padding: 3px 9px; border-radius: 99px; white-space: nowrap; color: #fff; background: oklch(0.72 0.03 250); }
+.ban-card-sea { font-size: 13px; font-weight: 650; color: oklch(0.5 0.015 255); margin-top: 2px; }
+.ban-card-tag { flex: none; font-size: 13px; font-weight: 770; padding: 3px 9px; border-radius: 99px; white-space: nowrap; color: #fff; background: oklch(0.72 0.03 250); }
 .ban-card.is-open .ban-card-tag { background: oklch(0.6 0.14 155); }
 .ban-card.is-start .ban-card-tag { background: oklch(0.68 0.16 45); }
 .ban-card-period-row {
   display: flex; align-items: center; gap: 7px; margin-top: 12px; padding: 8px 11px; border-radius: 11px;
   background: oklch(0.972 0.005 250);
 }
-.ban-card-period-label { font-size: 11px; font-weight: 730; color: oklch(0.5 0.015 255); white-space: nowrap; }
-.ban-card-period-text { font-size: 12.5px; font-weight: 760; letter-spacing: -0.3px; color: oklch(0.32 0.02 255); }
+.ban-card-period-label { font-size: 13px; font-weight: 730; color: oklch(0.5 0.015 255); white-space: nowrap; }
+.ban-card-period-text { font-size: 13px; font-weight: 760; letter-spacing: -0.3px; color: oklch(0.32 0.02 255); }
 .ban-card-dday {
-  margin-left: auto; flex: none; font-size: 11px; font-weight: 740; padding: 4px 10px; border-radius: 99px;
+  margin-left: auto; flex: none; font-size: 13px; font-weight: 740; padding: 4px 10px; border-radius: 99px;
   white-space: nowrap; background: oklch(0.95 0.006 250); color: oklch(0.5 0.02 255);
 }
 .ban-card.is-open .ban-card-dday { background: oklch(0.9 0.09 158); color: oklch(0.32 0.1 160); }
@@ -1086,9 +421,9 @@
 }
 .ban-card.is-start .ban-card-date-box.is-start-box { background: oklch(0.96 0.05 45); border-color: oklch(0.86 0.08 50); }
 .ban-card.is-open .ban-card-date-box.is-open-box {
-  background: linear-gradient(135deg, oklch(0.94 0.07 158), oklch(0.97 0.03 178)); border-color: oklch(0.82 0.1 158);
+  background: oklch(0.95 0.05 158); border-color: oklch(0.82 0.1 158);
 }
-.ban-card-date-caption { font-size: 10.5px; font-weight: 730; color: oklch(0.5 0.015 255); white-space: nowrap; }
+.ban-card-date-caption { font-size: 13px; font-weight: 730; color: oklch(0.5 0.015 255); white-space: nowrap; }
 .ban-card-date-value { font-size: 15px; font-weight: 820; letter-spacing: -0.5px; color: oklch(0.38 0.02 255); }
 .ban-card.is-start .ban-card-date-value.is-start-value { color: oklch(0.45 0.14 45); }
 .ban-card.is-open .ban-card-date-value.is-open-value { color: oklch(0.36 0.12 160); }
@@ -1096,23 +431,23 @@
 .ban-card-month-bar { flex: 1; height: 7px; border-radius: 3px; background: oklch(0.72 0.13 155); }
 .ban-card-month-bar.is-closed { background: oklch(0.78 0.13 60); }
 .ban-card-month-bar.is-selected { background: oklch(0.5 0.14 245); }
-.ban-card-note { font-size: 11.5px; line-height: 1.5; font-weight: 600; color: oklch(0.5 0.015 255); margin-top: 9px; }
+.ban-card-note { font-size: 13px; line-height: 1.5; font-weight: 600; color: oklch(0.5 0.015 255); margin-top: 9px; }
 .ban-free-list { display: flex; flex-wrap: wrap; gap: 7px; }
 .ban-free-pill {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px 7px 8px; border-radius: 999px;
-  background: #fff; border: 1px solid oklch(0.92 0.008 250); font-size: 12.5px; font-weight: 700; color: oklch(0.36 0.02 255);
+  background: #fff; border: 1px solid oklch(0.92 0.008 250); font-size: 13px; font-weight: 700; color: oklch(0.36 0.02 255);
 }
 .ban-free-pill-icon {
   width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; font-size: 14px;
   background: oklch(0.94 0.05 var(--hue, 210));
 }
-.ban-free-pill-next { font-size: 10.5px; font-weight: 650; color: oklch(0.5 0.015 255); }
-.ban-empty-note { font-size: 12.5px; font-weight: 600; color: var(--ink-softer); padding: 6px 0; }
+.ban-free-pill-next { font-size: 13px; font-weight: 650; color: oklch(0.5 0.015 255); }
+.ban-empty-note { font-size: 13px; font-weight: 600; color: var(--ink-softer); padding: 6px 0; }
 .ban-popup-foot {
   flex: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 13px clamp(16px, 2.5vw, 26px);
   border-top: 1px solid oklch(0.94 0.006 250); background: oklch(0.978 0.004 250);
 }
-.ban-legend { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 650; color: oklch(0.5 0.015 255); }
+.ban-legend { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 650; color: oklch(0.5 0.015 255); }
 .ban-legend-swatch { width: 12px; height: 8px; border-radius: 3px; }
 .ban-legend-closed { background: oklch(0.78 0.13 60); }
 .ban-legend-free { background: oklch(0.72 0.13 155); }
@@ -1120,368 +455,221 @@
 .ban-popup-foot-spacer { flex: 1; }
 .ban-popup-close-btn {
   height: 42px; padding: 0 22px; border-radius: 14px; border: none; color: #fff; font-size: 14px; font-weight: 750;
-  cursor: pointer; white-space: nowrap; background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
+  cursor: pointer; white-space: nowrap; background: var(--ac);
 }
 @media (max-width: 480px) {
   .ban-card-grid { grid-template-columns: 1fr; }
   .ban-popup-box { border-radius: 18px; }
 }
+
+/* 닫기 버튼과 팝업 모서리를 시트와 같게 */
+.popup-close, .ban-popup-close { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--sub); display: grid; place-items: center; flex: none; }
+.popup-close:hover, .ban-popup-close:hover { background: var(--soft); }
+.popup-close svg.i, .ban-popup-close svg.i { width: 22px; height: 22px; }
+.popup-content { border-radius: 26px; overflow: hidden; }
+@media (max-width: 600px) {
+  /* 시간별 표가 옆으로 밀지 않아도 한눈에 들어오게 (비 열이 있는 날만 옆으로 민다) */
+  .tide-table-header-row:not(.has-rain), .tide-hour-row:not(.has-rain) { grid-template-columns: 38px minmax(0, 1fr) 36px 106px 46px; gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .tide-table-inner:not(:has(.has-rain)) { min-width: 0; }
+  .tide-hour-weather span { white-space: normal; line-height: 1.25; }
+}
+.popup-header h3, .ban-popup-head-text h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 </style>
 
 <script>
-document.addEventListener('DOMContentLoaded', function(){
-  // 날짜 입력 초기화: 값이 비어 있으면 오늘 날짜를 기본값으로 채운다.
-  // #date 는 이제 화면에 보이지 않는 hidden 필드다 - 실제 값 저장소는 그대로이고
-  // (currentQueryDate() 등 기존 계약이 그대로 이걸 읽는다), 화면에는 아래 커스텀
-  // 팝오버 달력이 대신 그려진다.
-  const dateInput = document.getElementById('date');
-  function fmtDate(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-  if (dateInput && !dateInput.value) { dateInput.value = fmtDate(new Date()); }
+document.addEventListener('DOMContentLoaded', function () {
+  const $id = id => document.getElementById(id);
+  const form = $id('status-form'), dateInput = $id('date'), tbody = $id('results-body');
 
-  // ====== 대한민국 공휴일 (달력에 빨간색으로 표시) ======
-  // 하드코딩된 연도별 표가 아니라 서버(services/holidays.py)가 음력 계산
-  // 라이브러리(korean_lunar_calendar)로 매 요청마다 직접 계산해 내려준다 -
-  // 물때/N물 계산(mulddae.py)과 같은 원칙. 오늘 기준 앞뒤 몇 년치가 이미
-  // 채워져서 온다(연도가 바뀌어도 코드 수정 불필요 - 상세 범위는 services/
-  // holidays.py의 kr_holidays_around 참고).
+  // 대한민국 공휴일. 서버(services/holidays.py)가 음력까지 계산해 앞뒤 몇 년치를 내려준다.
   const KR_HOLIDAYS = {{ kr_holidays | tojson }};
-  function holidayLabel(iso) { return KR_HOLIDAYS[iso] || null; }
+  // 지역 -> 배 목록. 지역 순서는 region_names, 지역 안에서는 이름순(실시간 조회도 같은 순서로 돈다).
+  const regionBoatsData = {{ region_boats | tojson }};
+  const REGIONS = {{ region_names | tojson }}.filter(r => (regionBoatsData[r] || []).length)
+    .map(name => ({ name, count: regionBoatsData[name].length }));
+  const REGION_NAMES = REGIONS.map(r => r.name);
+  const isSouth = r => r === '여수' || r === '고흥';
+  const today = UI.iso(new Date()), lastDay = UI.plus(today, 365);
+  const saturday = n => UI.plus(today, (6 - UI.day(today).getDay() + 7) % 7 + n);
 
-  // ====== 커스텀 팝오버 달력 ======
-  // 디자인 참고: 선박 관리.dc.html 의 "1 · 조회 날짜" 섹션(calOpen/calMonth 상태,
-  // toggleCal/closeCal/prevMonth/nextMonth/pickToday, fmtDate/shiftMonth/buildMonth
-  // 헬퍼). 여기선 React state 대신 vanilla JS DOM 조작 + 이벤트 리스너로 재구현한다.
-  // 최종 선택 값은 그대로 hidden #date 에 YYYY-MM-DD 로 저장된다 - 기존 계약 불변.
-  (function () {
-    const dateBtn = document.getElementById('date-btn');
-    const dateBtnLabel = document.getElementById('date-btn-label');
-    const popover = document.getElementById('cal-popover');
-    const monthLabel = document.getElementById('cal-month-label');
-    const daysEl = document.getElementById('cal-days');
-    const prevBtn = document.getElementById('cal-prev-btn');
-    const nextBtn = document.getElementById('cal-next-btn');
-    const todayBtn = document.getElementById('cal-today-btn');
-    const confirmBtn = document.getElementById('cal-confirm-btn');
-    if (!dateBtn || !popover || !daysEl || !dateInput) return;
+  /* ================= ① 고르기 ================= */
 
-    function todayIso() { return fmtDate(new Date()); }
-    let calMonth = (dateInput.value || todayIso()).slice(0, 7); // 팝오버가 보여주는 월(YYYY-MM)
-
-    function fmtDateLabel(iso) {
-      const p = iso.split('-');
-      const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-      return Number(p[1]) + '월 ' + Number(p[2]) + '일 (' + ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] + ')';
-    }
-    function shiftMonth(ym, n) {
-      const p = ym.split('-');
-      const d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
-      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-    }
-    function buildMonth(ym) {
-      const p = ym.split('-');
-      const y = Number(p[0]), m = Number(p[1]) - 1;
-      const first = new Date(y, m, 1).getDay();
-      const len = new Date(y, m + 1, 0).getDate();
-      const cells = [];
-      for (let i = 0; i < first; i++) cells.push(null);
-      for (let d = 1; d <= len; d++) {
-        cells.push({ day: d, dow: new Date(y, m, d).getDay(), iso: y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0') });
-      }
-      while (cells.length % 7) cells.push(null);
-      return cells;
-    }
-
-    function updateLabel() {
-      if (dateBtnLabel) dateBtnLabel.textContent = dateInput.value ? fmtDateLabel(dateInput.value) : '날짜 선택';
-    }
-
-    function renderCalendar() {
-      const p = calMonth.split('-');
-      if (monthLabel) monthLabel.textContent = p[0] + '년 ' + Number(p[1]) + '월';
-      daysEl.innerHTML = '';
-      const today = todayIso();
-      const selected = dateInput.value;
-      buildMonth(calMonth).forEach(function (c) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'cal-day';
-        if (!c) {
-          btn.disabled = true;
-          daysEl.appendChild(btn);
-          return;
-        }
-        btn.textContent = String(c.day);
-        if (c.dow === 0) btn.classList.add('cal-day-sun');
-        if (c.dow === 6) btn.classList.add('cal-day-sat');
-        if (c.iso < today) btn.classList.add('cal-day-past');
-        const holiday = holidayLabel(c.iso);
-        if (holiday) { btn.classList.add('cal-day-holiday'); btn.title = holiday; }
-        if (c.iso === today) btn.classList.add('cal-day-today');
-        if (c.iso === selected) btn.classList.add('cal-day-selected');
-        btn.addEventListener('click', function () {
-          // 여기서 채워진 값이 폼 제출 시 year/month/day hidden 필드로 쪼개지는
-          // 기존 로직(submit 핸들러)이 그대로 이 값을 읽는다.
-          dateInput.value = c.iso;
-          updateLabel();
-          closeCal();
-        });
-        daysEl.appendChild(btn);
-      });
-    }
-
-    function openCal() {
-      calMonth = (dateInput.value || todayIso()).slice(0, 7);
-      renderCalendar();
-      popover.style.display = '';
-      dateBtn.classList.add('is-open');
-      dateBtn.setAttribute('aria-expanded', 'true');
-    }
-    function closeCal() {
-      popover.style.display = 'none';
-      dateBtn.classList.remove('is-open');
-      dateBtn.setAttribute('aria-expanded', 'false');
-    }
-    function toggleCal() {
-      if (popover.style.display === 'none') openCal(); else closeCal();
-    }
-
-    dateBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleCal(); });
-    if (prevBtn) prevBtn.addEventListener('click', function () { calMonth = shiftMonth(calMonth, -1); renderCalendar(); });
-    if (nextBtn) nextBtn.addEventListener('click', function () { calMonth = shiftMonth(calMonth, 1); renderCalendar(); });
-    if (todayBtn) todayBtn.addEventListener('click', function () {
-      dateInput.value = todayIso();
-      calMonth = dateInput.value.slice(0, 7);
-      updateLabel();
-      renderCalendar();
-    });
-    if (confirmBtn) confirmBtn.addEventListener('click', function () { closeCal(); });
-    // 팝오버 내부 클릭은 바깥 클릭 핸들러로 전파되지 않게 막는다.
-    popover.addEventListener('click', function (e) { e.stopPropagation(); });
-
-    // 바깥 클릭 / ESC 로 닫기 (디자인엔 명시 안 됐지만 팝오버 UX 상식)
-    document.addEventListener('click', function (e) {
-      if (popover.style.display !== 'none' && !popover.contains(e.target) &&
-          e.target !== dateBtn && !dateBtn.contains(e.target)) {
-        closeCal();
-      }
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && popover.style.display !== 'none') closeCal();
-    });
-
-    updateLabel();
-    // 퀵버튼(오늘/내일/이번 주말)이 #date 값을 바꾼 뒤 버튼 라벨도 갱신할 수 있게 노출한다.
-    window._calRefreshLabel = updateLabel;
-  })();
-  // ====== 커스텀 팝오버 달력 끝 ======
-
-  // 퀵버튼: 오늘 / 내일 / 이번 주말. #date 값만 채워주고, 실제 조회 트리거는 검색 버튼(제출)이다.
-  document.querySelectorAll('.quick-date-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      const now = new Date();
-      let target;
-      if (btn.dataset.weekend) {
-        const diff = (6 - now.getDay() + 7) % 7; // 이번주 토요일까지 남은 일수
-        target = new Date(now); target.setDate(now.getDate() + diff);
-      } else {
-        const offset = parseInt(btn.dataset.offset || '0', 10);
-        target = new Date(now); target.setDate(now.getDate() + offset);
-      }
-      if (dateInput) dateInput.value = fmtDate(target);
-      if (window._calRefreshLabel) window._calRefreshLabel();
+  /* 날짜. 적은 값이 바르지 않으면 dateError 에 이유가 들어가고 조회를 막는다. */
+  let dateError = '';
+  const yy = $id('yy'), mm = $id('mm'), dd = $id('dd');
+  function setDate(iso, keepFields) {
+    dateInput.value = iso;
+    dateError = iso < today ? '지난 날짜예요. 오늘 이후로 적어주세요' : iso > lastDay ? '1년 안의 날짜만 조회할 수 있어요' : '';
+    if (!keepFields) { const [y, m, d] = iso.split('-'); yy.value = y; mm.value = Number(m); dd.value = Number(d); }
+    paintDate();
+  }
+  function readDate() {
+    const y = Number(yy.value), m = Number(mm.value), d = Number(dd.value), t = new Date(y, m - 1, d);
+    if (y > 999 && t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d) { setDate(UI.iso(t), true); return; }
+    dateError = '없는 날짜예요. 연, 월, 일을 확인해주세요';
+    paintDate();
+  }
+  const tideText = d => { const w = UI.mulddae(d, '인천'), s = UI.mulddae(d, '여수'); return w && s ? `, 서해 ${w} 남해 ${s}` : ''; };
+  function paintDate() {
+    const d = dateInput.value, info = $id('date-info');
+    $id('ymd').classList.toggle('bad', !!dateError);
+    info.classList.toggle('bad', !!dateError);
+    info.innerHTML = dateError || `<b>${UI.dateLabel(d, true)}</b>${KR_HOLIDAYS[d] ? ` <span class="hol">${UI.esc(KR_HOLIDAYS[d])}</span>` : ''}${tideText(d)}`;
+    const quick = [['오늘', today], ['내일', UI.plus(today, 1)], ['이번 토요일', saturday(0)], ['이번 일요일', UI.plus(saturday(0), 1)], ['다음 토요일', saturday(7)], ['다음 일요일', saturday(8)]];
+    // 오늘이 토요일이면 '오늘'과 '이번 토요일'이 같은 날이라 뒤의 것만 남긴다
+    $id('quick').innerHTML = quick.filter((x, i) => !quick.slice(i + 1).some(y => y[1] === x[1]))
+      .map(([t, s]) => `<button type="button" data-day="${s}" aria-pressed="${!dateError && s === d}">${t}</button>`).join('');
+    updateSearchButton();
+  }
+  [yy, mm, dd].forEach(el => {
+    el.addEventListener('focus', () => el.select());
+    el.addEventListener('input', () => {
+      el.value = el.value.replace(/\D/g, '');
+      readDate();
+      // 다 적었으면 다음 칸으로. 월은 2~9 를 치면 한 자리로 끝난 것이다.
+      if (el === yy && yy.value.length === 4) mm.focus();
+      else if (el === mm && (mm.value.length === 2 || Number(mm.value) > 1)) dd.focus();
     });
   });
+  $id('quick').addEventListener('click', e => { const t = e.target.closest('[data-day]'); if (t) { setDate(t.dataset.day); $id('quick').querySelector(`[data-day="${t.dataset.day}"]`).focus(); } });
 
-  // '전체' 선택 시 다른 지역 해제, 개별 지역 선택 시 '전체' 해제
-  const allBox = document.querySelector('input[name="regions"][value="전체"]');
-  const regionBoxes = Array.from(document.querySelectorAll('input[name="regions"]')).filter(cb => cb.value !== '전체');
-  if(allBox){
-    allBox.addEventListener('change', function(){
-      if(allBox.checked){ regionBoxes.forEach(cb => cb.checked = false); }
-      updateBoatList();
-    });
-    regionBoxes.forEach(cb => {
-      cb.addEventListener('change', function(){
-        if(cb.checked) allBox.checked = false;
-        if(!regionBoxes.some(b => b.checked)) allBox.checked = true; // 모두 해제 시 '전체' 자동 선택
-        updateBoatList();
-      });
-    });
+  function openCalendar(ym) {
+    const [y, m] = ym.split('-').map(Number), count = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay();
+    const move = n => UI.iso(new Date(y, m - 1 + n, 1)).slice(0, 7);
+    const days = Array.from({ length: count }, (_, i) => {
+      const s = `${ym}-${UI.pad(i + 1)}`, w = (lead + i) % 7, hol = KR_HOLIDAYS[s], tide = UI.mulddae(s, '인천');
+      return `<button type="button" data-day="${s}" class="${w === 0 || hol ? 'sun' : w === 6 ? 'satd' : ''}" aria-pressed="${s === dateInput.value}" aria-label="${UI.dateLabel(s, true)}${hol ? ' ' + UI.esc(hol) : ''} ${tide}"${s < today || s > lastDay ? ' disabled' : ''}>${i + 1}<small>${tide || '&nbsp;'}</small></button>`;
+    }).join('');
+    const el = UI.sheet(UI.head('날짜 고르기') +
+      `<div class="cm"><button type="button" data-move="${move(-1)}" aria-label="이전 달"${ym <= today.slice(0, 7) ? ' disabled' : ''}>${UI.icon('left')}</button><b aria-live="polite">${y}년 ${m}월</b><button type="button" data-move="${move(1)}" aria-label="다음 달"${ym >= lastDay.slice(0, 7) ? ' disabled' : ''}>${UI.icon('right')}</button></div>` +
+      `<div class="cal">${[...'일월화수목금토'].map(w => `<span>${w}</span>`).join('')}${'<i></i>'.repeat(lead)}${days}</div><p class="note">물때는 서해 기준이에요. 날짜를 고르면 남해 물때도 함께 나와요.</p>`, { label: '날짜 고르기' });
+    el.onclick = e => {
+      const t = e.target.closest('[data-move],[data-day]');
+      if (!t) return;
+      if (t.dataset.day) { setDate(t.dataset.day); UI.close(); return; }
+      const name = t.getAttribute('aria-label');
+      openCalendar(t.dataset.move);
+      const again = el.querySelector(`[aria-label="${name}"]`);
+      if (!again.disabled) again.focus();
+    };
+  }
+  $id('cal-btn').addEventListener('click', () => openCalendar((dateError ? today : dateInput.value).slice(0, 7)));
+
+  /* 지역. 값은 숨은 체크박스(name=regions)에 있다. 전부 고르면 '전체' 하나로 적어,
+     나중에 새로 등록된 지역도 함께 조회되게 한다. */
+  const allBox = form.querySelector('input[name="regions"][value="전체"]');
+  const regionBoxes = Array.from(form.querySelectorAll('input[name="regions"]')).filter(cb => cb.value !== '전체');
+  const getSelectedRegions = () => allBox.checked ? REGION_NAMES : REGION_NAMES.filter(r => regionBoxes.some(cb => cb.value === r && cb.checked));
+  function setRegions(names) {
+    const all = REGION_NAMES.length > 0 && REGION_NAMES.every(r => names.includes(r));
+    allBox.checked = all;
+    regionBoxes.forEach(cb => { cb.checked = !all && names.includes(cb.value); });
+    updateBoatList();
+  }
+  function toggleRegion(name) {
+    const now = getSelectedRegions();
+    setRegions(now.includes(name) ? now.filter(r => r !== name) : [...now, name]);
   }
 
-  // ====== 배 선택 필터 ======
-  const regionBoatsData = {{ region_boats | tojson }};
-  // 자주 보는 배를 매번 48척 중에서 다시 고르지 않게, 마지막으로 조회한 지역·배를 이 기기에
-  // 기억한다. 주소에 조건이 있으면(새로고침, 공유, 알림 링크) 그쪽이 먼저다.
+  /* 배. 고른 지역의 배가 숨은 체크박스(name=boats)로 깔리고, 지역 칩을 눌러 뺄 수 있다. */
+  const boatFilterEl = $id('boat-filter');
+  const boatBoxes = () => Array.from(boatFilterEl.querySelectorAll('input[name="boats"]'));
+  const pickedBoats = () => new Set(boatBoxes().filter(cb => cb.checked).map(cb => cb.value));
+
+  // 자주 보는 지역·배를 이 기기에 기억한다. 주소에 조건이 있으면(새로고침, 공유, 링크) 그쪽이 먼저다.
   const LAST_PICK_KEY = 'aft_status_last_pick';
   const urlHasPick = /[?&](regions|boats)=/.test(location.search);
   function loadLastPick() {
-    if (urlHasPick) return null;
     try {
       const saved = JSON.parse(localStorage.getItem(LAST_PICK_KEY) || 'null');
       if (!saved || !Array.isArray(saved.regions)) return null;
-      const regions = saved.regions.filter(r => r === '전체' ? allBox : regionBoxes.some(cb => cb.value === r));
-      if (!regions.length) return null;
+      const regions = saved.regions.includes('전체') ? REGION_NAMES : saved.regions.filter(r => REGION_NAMES.includes(r));
       const known = new Set(Object.values(regionBoatsData).flat().map(b => b.name));
-      return { regions, boats: (Array.isArray(saved.boats) ? saved.boats : []).filter(n => known.has(n)) };
+      return regions.length ? { regions, boats: (Array.isArray(saved.boats) ? saved.boats : []).filter(n => known.has(n)) } : null;
     } catch (e) { return null; }
   }
-  const lastPick = loadLastPick();
-  if (lastPick) {
-    if (allBox) allBox.checked = lastPick.regions.includes('전체');
-    regionBoxes.forEach(cb => { cb.checked = lastPick.regions.includes(cb.value); });
-  }
   let initialSelectedBoats = {{ selected_boats | tojson }};
-  if (lastPick) initialSelectedBoats = lastPick.boats;
-  const boatFilterEl = document.getElementById('boat-filter');
-  const boatToggleBtn = document.getElementById('boat-toggle-btn');
-  const boatSelectedCountEl = document.getElementById('boat-selected-count');
-
-  function getSelectedRegions() {
-    const allChecked = allBox && allBox.checked;
-    if (allChecked) return Object.keys(regionBoatsData);
-    return regionBoxes.filter(cb => cb.checked).map(cb => cb.value);
-  }
-
-  function updateBoatCount() {
-    if (!boatFilterEl || !boatSelectedCountEl) return;
-    const total = boatFilterEl.querySelectorAll('input[name="boats"]').length;
-    const checked = boatFilterEl.querySelectorAll('input[name="boats"]:checked').length;
-    if (total === 0) {
-      boatSelectedCountEl.textContent = '지역을 선택하세요';
-    } else {
-      boatSelectedCountEl.textContent = `선택 ${checked} / ${total}척`;
-    }
-    updateSearchButton();
-  }
-
-  // 고른 배가 없으면 조회를 막고 이유를 버튼 밑에 적는다. 예전엔 "지역을 선택하세요"라고
-  // 하면서도 버튼이 눌렸고, 서버는 빈 선택을 "전체"로 받아 전 척을 2분 가까이 긁었다.
-  let isSearching = false;
-  function updateSearchButton() {
-    const btn = document.getElementById('searchBtn');
-    const hint = document.getElementById('search-blocked-hint');
-    if (!btn) return;
-    const total = boatFilterEl.querySelectorAll('input[name="boats"]').length;
-    const checked = boatFilterEl.querySelectorAll('input[name="boats"]:checked').length;
-    const reason = getSelectedRegions().length === 0 ? '지역을 하나 이상 선택하면 조회할 수 있어요'
-      : total === 0 ? '선택한 지역에 등록된 배가 없어요'
-      : checked === 0 ? '배를 한 척 이상 선택하면 조회할 수 있어요' : '';
-    btn.disabled = isSearching || !!reason;
-    const btnLabel = document.getElementById('search-btn-label');
-    if (btnLabel) btnLabel.textContent = checked ? `${checked}척 조회` : '조회';
-    if (hint) {
-      if (hint.textContent !== reason) hint.textContent = reason;
-      hint.hidden = !reason;
-    }
-  }
-
-  let prevRegionBoats = new Set();  // 이전 지역들의 배 세트
+  let prevRegions = null;             // 직전에 골라져 있던 지역. null 이면 아직 처음이다.
 
   function updateBoatList() {
-    if (!boatFilterEl) return;
-
-    const regions = getSelectedRegions();
-
-    // 현재 선택된 지역들의 배 세트 구성
-    const currentRegionBoats = new Set();
-    const boats = [];
-    const seen = new Set();
-
-    regions.forEach(region => {
-      (regionBoatsData[region] || []).forEach(boat => {
-        currentRegionBoats.add(boat.name);
-        if (!seen.has(boat.name)) {
-          seen.add(boat.name);
-          boats.push(boat);
-        }
-      });
-    });
-    boats.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-
-    // 이전에 선택된 배들
-    const prevChecked = new Set(
-      Array.from(boatFilterEl.querySelectorAll('input[name="boats"]:checked')).map(cb => cb.value)
-    );
-
-    const hasInitial = initialSelectedBoats && initialSelectedBoats.length > 0;
-    const useInitial = hasInitial && !window._boatListInitialized;
-
+    const regions = getSelectedRegions(), before = pickedBoats();
     boatFilterEl.innerHTML = '';
-    boats.forEach(boat => {
-      const label = document.createElement('label');
-      label.className = 'boat-chip-label';
+    regions.forEach(region => regionBoatsData[region].forEach(boat => {
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.name = 'boats';
       input.value = boat.name;
-      input.className = 'boat-chip-input';
-
-      let shouldCheck = false;
-      if (useInitial) {
-        // 첫 초기화: 초기 선택된 배들만 선택
-        shouldCheck = initialSelectedBoats.includes(boat.name);
-      } else {
-        // 지역 변경 시 로직:
-        // 1. 새로 추가된 배: 자동 선택
-        const isNewBoat = !prevRegionBoats.has(boat.name);
-        // 2. 이전에 선택되었던 배이고 현재도 같은 지역에 속함: 유지
-        const isPrevCheckedAndStillInRegion = prevChecked.has(boat.name) && prevRegionBoats.has(boat.name);
-
-        shouldCheck = isNewBoat || isPrevCheckedAndStillInRegion;
-      }
-      input.checked = shouldCheck;
-
-      const span = document.createElement('span');
-      span.className = 'boat-chip';
-      span.textContent = boat.name;
-      label.appendChild(input);
-      label.appendChild(span);
-      input.addEventListener('change', updateBoatCount);
-      boatFilterEl.appendChild(label);
-    });
-
-    // 현재 지역의 배 세트를 다음 업데이트를 위해 저장
-    prevRegionBoats = new Set(currentRegionBoats);
-
-    window._boatListInitialized = true;
-    updateBoatCount();
+      input.dataset.region = region;
+      // 처음에는 주소(또는 지난번)에 적힌 배만, 그 뒤로는 새로 고른 지역의 배는 전부 켜고
+      // 이미 골라 둔 지역은 켜고 끈 그대로 둔다.
+      input.checked = prevRegions === null ? !initialSelectedBoats.length || initialSelectedBoats.includes(boat.name)
+        : !prevRegions.includes(region) || before.has(boat.name);
+      boatFilterEl.appendChild(input);
+    }));
+    prevRegions = regions;
+    paintRegions();
   }
 
-  if (boatToggleBtn && boatFilterEl) {
-    boatToggleBtn.addEventListener('click', function() {
-      const isOpen = boatFilterEl.classList.toggle('is-open');
-      boatToggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-      boatToggleBtn.textContent = isOpen ? '▲' : '▼';
-      boatToggleBtn.setAttribute('aria-label', isOpen ? '배 목록 접기' : '배 목록 펼치기');
-    });
+  // 지역은 골랐는데 그 안의 배를 전부 빼면 지역도 뺀 것이다
+  function dropEmptyRegions() {
+    const alive = getSelectedRegions().filter(r => boatBoxes().some(cb => cb.dataset.region === r && cb.checked));
+    if (alive.length !== getSelectedRegions().length) setRegions(alive); else paintRegions();
   }
 
-  updateBoatList();
-  // ====== 배 선택 필터 끝 ======
+  function paintRegions() {
+    const on = getSelectedRegions(), boxes = boatBoxes(), focused = document.activeElement, coast = $id('coast'), bulk = $id('bulk');
+    const hadPin = coast.contains(focused) && focused.dataset.region, hadBulk = bulk.contains(focused) && focused.dataset.all;
+    coast.innerHTML = UI.map(REGIONS, r => on.includes(r));
+    const same = a => a.length === on.length && a.every(r => on.includes(r));
+    const groups = [['전체', REGION_NAMES], ['서해 전체', REGION_NAMES.filter(r => !isSouth(r) && !UI.offMap([{ name: r }]).length)], ['남해 전체', REGION_NAMES.filter(isSouth)]].filter(g => g[1].length);
+    bulk.innerHTML = groups.map(([t, a]) => `<button type="button" data-all="${UI.esc(a.join('|'))}" aria-pressed="${same(a)}">${t}</button>`).join('')
+      // 지도에 자리가 없는 지역(새로 등록된 곳)
+      + UI.offMap(REGIONS).map(r => `<button type="button" data-region="${UI.esc(r.name)}" aria-pressed="${on.includes(r.name)}">${UI.esc(r.name)} ${r.count}</button>`).join('');
+    $id('got').innerHTML = on.length ? `<p>고른 지역을 누르면 조회할 배를 정할 수 있어요</p><div>${on.map(r => {
+      const mine = boxes.filter(cb => cb.dataset.region === r), n = mine.filter(cb => cb.checked).length;
+      return `<button type="button" data-some="${UI.esc(r)}">${UI.esc(r)} ${n < mine.length ? n + '/' : ''}${mine.length}척${UI.icon('right')}</button>`;
+    }).join('')}</div>` : `<p>${REGIONS.length ? '지도에서 지역을 눌러주세요. 여러 곳도 됩니다' : '등록된 배가 없어요. 배 목록에서 먼저 등록해주세요'}</p>`;
+    if (hadPin) coast.querySelector(`[data-region="${CSS.escape(hadPin)}"]`)?.focus({ preventScroll: true });
+    if (hadBulk) bulk.querySelector(`[data-all="${CSS.escape(hadBulk)}"]`)?.focus({ preventScroll: true });
+    updateSearchButton();
+  }
+  form.addEventListener('click', e => {
+    const t = e.target.closest('[data-region],[data-all],[data-some]');
+    if (!t || t.type === 'checkbox') return;
+    if (t.dataset.region) toggleRegion(t.dataset.region);
+    else if (t.dataset.all) setRegions(t.getAttribute('aria-pressed') === 'true' ? [] : t.dataset.all.split('|'));
+    else openRegion(t.dataset.some);
+  });
+  function openRegion(region) {
+    const mine = boatBoxes().filter(cb => cb.dataset.region === region), info = regionBoatsData[region];
+    const el = UI.sheet(UI.head(region, '조회할 배를 골라주세요') + mine.map((cb, i) =>
+      `<button type="button" class="ck" role="checkbox" aria-checked="${cb.checked}" data-i="${i}"><span class="tick">${UI.icon('ok')}</span>${UI.esc(cb.value)}<small>${UI.esc(info[i].port)}</small></button>`).join('') +
+      '<button type="button" class="pri" style="margin-top:12px" data-close>완료</button>', { label: region + ' 배 고르기', onClose: dropEmptyRegions });
+    el.onclick = e => {
+      const t = e.target.closest('[data-i]');
+      if (!t) return;
+      const cb = mine[t.dataset.i];
+      cb.checked = !cb.checked;
+      t.setAttribute('aria-checked', cb.checked);
+      paintRegions();
+    };
+  }
 
-  // ------------------------------------------------------------------
-  // 감시(알림) 등록. 결과 카드의 '빈자리 알림 받기' 토글이 여기를 쓴다.
-  //
-  // 로그인이 없으므로 사람을 가르는 키는 브라우저 푸시 구독 endpoint 하나다.
-  // 구독하기 전에는 토글을 켤 수 없다 - 누구에게 보낼지 알 수 없기 때문.
-  // ------------------------------------------------------------------
-  // 마지막으로 그린 행. 감시 목록이 바뀌면 이걸로 표를 다시 그린다.
-  // Watch 모듈보다 먼저 선언해야 한다. 아래 bindPush() 가 화면 로드 직후
-  // Watch.restore() -> refreshCheckboxes() 로 이 변수를 읽는데, let 은 선언
-  // 전에는 typeof 조차 ReferenceError 를 던지기 때문이다.
-  let lastRenderedRows = [];
+  // 조회할 수 없으면 버튼이 이유를 말한다. 예전엔 빈 선택으로도 눌려서 서버가 "전체"로 받아
+  // 전 척을 2분 가까이 긁었다.
+  function updateSearchButton() {
+    const btn = $id('searchBtn'), n = pickedBoats().size;
+    btn.disabled = !!dateError || !n;
+    btn.textContent = dateError ? '날짜를 확인해주세요' : n ? `${boatBoxes().filter(cb => cb.checked).length}척 실시간 조회` : '지역을 골라주세요';
+  }
 
-  // 현재 선택된 정렬 기준('status'=예약가능순, 'city'=지역별). 스트리밍 도중
-  // 사용자가 바꿔도 이후 도착하는 결과가 계속 이 기준을 따르도록 여기 들고 있는다.
-  let currentSortKey = 'status';
-
+  /* ================= 알림 =================
+     로그인이 없으므로 사람을 가르는 키는 브라우저 푸시 구독 endpoint 하나다. 여기서는 배 한 척의
+     알림을 켜고 끄기만 하고, 전체 목록과 알림 끄기·시험 발송은 /watches 가 맡는다. */
   const Watch = (function () {
     let endpoint = null;          // 이 브라우저의 푸시 구독 주소
-    let allWatches = [];          // 날짜 무관 전체 감시. 상한은 이것으로 센다.
-    let limit = 30;
+    let allWatches = [];          // 날짜 무관 전체 감시
+    let ready = null;             // 구독 상태 확인(restore)이 끝나는 때
     // 예전엔 "현재 조회 날짜의 감시 키" Set을 applyServerState 가 호출될
     // 때만 currentDate() 기준으로 미리 계산해 캐시해뒀다(watched 변수) -
     // 그런데 restore()는 페이지가 처음 열릴 때 한 번만 도는데, 그 시점의
@@ -1509,62 +697,9 @@ document.addEventListener('DOMContentLoaded', function(){
       return allWatches.some(w => w.target_date === today && key(w.boat_name, w.ship_name) === k);
     }
 
-    // 자리가 이미 있는 배는 감시할 이유가 없다. 바로 예약하면 된다.
-    // 감시는 '자리가 없는 배에 자리가 나는 순간'을 잡는 것이 목적이므로
-    // 예약가능 카드에는 토글을 두지 않는다.
-    // 다만 이미 감시 중이던 배가 열린 경우에는 끌 수 있어야 하므로 남겨둔다.
-    function canWatch(row) {
-      if (isWatched(row.registered_name, row.ship_name)) return true;
-      return row.status_class !== 'open';
-    }
-
-    function setButtonOn(on) {
-      const btn = document.getElementById('enable-push-btn');
-      if (btn) {
-        btn.classList.toggle('on', on);
-        btn.classList.remove('is-loading');
-        btn.disabled = false;
-        btn.textContent = on ? '알림 켜짐' : '알림 켜기';
-      }
-      // 테스트 버튼은 구독한 뒤에만 의미가 있다
-      const test = document.getElementById('test-push-btn');
-      if (test) test.style.display = on ? '' : 'none';
-    }
-
-    async function sendTest() {
-      if (!endpoint) { showToast('먼저 "알림 켜기"를 눌러주세요.', { type: 'info' }); return; }
-      const btn = document.getElementById('test-push-btn');
-      if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
-      try {
-        const resp = await fetch('/api/push/test', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ endpoint })
-        });
-        const body = await resp.json();
-        if (resp.ok) {
-          showToast('보냈습니다. 잠시 후 알림이 도착합니다.\n'
-                + '이 화면을 보고 있으면 알림이 안 뜰 수 있습니다.', { type: 'success' });
-        } else {
-          showToast(body.error || '발송에 실패했습니다.', { type: 'error' });
-          if (resp.status === 410) { endpoint = null; setButtonOn(false); }
-        }
-      } catch (e) {
-        showToast('통신에 실패했습니다.', { type: 'error' });
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '테스트 알림 받기'; }
-      }
-    }
-
     function applyServerState(body) {
-      limit = body.limit || limit;
-      // 상한은 날짜와 무관하게 전체 감시 수로 걸린다. 예전에는 현재 조회
-      // 날짜만 세어 화면에 '3/5' 로 보이는데 서버는 이미 5건이라 등록을
-      // 거절하는 일이 있었다. 세는 기준을 서버와 똑같이 맞춘다.
       allWatches = (body.watches || []).slice();
-      refreshCheckboxes();
-      updateBanner();
-      renderWatchList();
+      paintWatches();
       updateNavWatchBadge(allWatches.length);
     }
 
@@ -1581,13 +716,7 @@ document.addEventListener('DOMContentLoaded', function(){
     // 선박, 날짜) 한 건만 알 뿐이므로, 그 한 건만 patch하면 응답이 어떤
     // 순서로 오든 다른 배의 낙관적 상태를 건드리지 않는다.
     //
-    // 예전에 선단 카드의 "전체 알림" 마스터 토글을 사용자 결정으로 삭제한
-    // 이유가 바로 이 증상("sync가 너무 늦게 반영", 위 CSS 주석 참고)이었다 -
-    // 그때는 원인을 고치지 못해 여러 배를 한 번에 켜는 기능 자체를 없애는
-    // 우회로 덮었는데, 이번엔 개별 토글을 연달아 눌러도 같은 증상이 재현돼
-    // 근본 원인(전체 교체)을 고쳤다.
     function patchWatch(turningOn, k, targetDate, body) {
-      limit = body.limit || limit;
       const idx = allWatches.findIndex(w =>
         w.target_date === targetDate && key(w.boat_name, w.ship_name) === k);
       if (turningOn) {
@@ -1600,9 +729,7 @@ document.addEventListener('DOMContentLoaded', function(){
         // 낙관적 제거가 이미 했겠지만, 방어적으로 한 번 더 확인한다.
         allWatches.splice(idx, 1);
       }
-      refreshCheckboxes();
-      updateBanner();
-      renderWatchList();
+      paintWatches();
       updateNavWatchBadge(allWatches.length);
     }
 
@@ -1627,95 +754,6 @@ document.addEventListener('DOMContentLoaded', function(){
         badge.classList.add('is-loading');
         badge.textContent = '';
       });
-    }
-
-    function atLimit() { return allWatches.length >= limit; }
-
-    // 다른 날짜에 걸어둔 감시는 그 날짜를 다시 조회하지 않으면 화면에 안 보이고
-    // 해제할 수도 없다. 슬롯이 한정돼 있어 그대로 두면 갇힌다. 그래서 날짜와
-    // 무관하게 전체 목록을 항상 보여주고 여기서 바로 해제할 수 있게 한다.
-    function renderWatchList() {
-      const box = document.getElementById('watch-list');
-      if (!box) return;
-      box.innerHTML = '';
-      if (!endpoint || !allWatches.length) { box.style.display = 'none'; return; }
-      box.style.display = '';
-
-      const sorted = allWatches.slice().sort(
-        (a, b) => (a.target_date + a.ship_name).localeCompare(b.target_date + b.ship_name));
-
-      for (const w of sorted) {
-        const item = document.createElement('span');
-        item.className = 'watch-chip';
-        const isToday = w.target_date === currentDate();
-        item.style.opacity = isToday ? '1' : '0.75';
-
-        const text = document.createElement('span');
-        text.textContent = `${w.target_date} · ${w.ship_name}`;
-        item.appendChild(text);
-
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.textContent = '✕';
-        del.title = '이 감시 해제';
-        del.setAttribute('aria-label', `${w.target_date} ${w.ship_name} 알림 해제`);
-        del.className = 'watch-chip-x';
-        del.addEventListener('click', () => removeWatch(w));
-        item.appendChild(del);
-
-        box.appendChild(item);
-      }
-    }
-
-    async function removeWatch(w) {
-      if (!endpoint) return;
-      const resp = await fetch('/api/watches', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          endpoint, boat_id: w.boat_id,
-          ship_name: w.ship_name, target_date: w.target_date
-        })
-      });
-      if (resp.ok) applyServerState(await resp.json());
-    }
-
-    function refreshCheckboxes() {
-      // 토글을 보일지 말지가 감시 상태에 달려 있으므로(감시 중인 배는
-      // 자리가 나도 끌 수 있어야 한다) 목록이 바뀌면 카드 전체를 다시 그린다.
-      if (typeof lastRenderedRows !== 'undefined' && lastRenderedRows.length) {
-        renderRows(lastRenderedRows);
-        return;
-      }
-      document.querySelectorAll('.watch-checkbox').forEach(cb => {
-        const on = isWatched(cb.dataset.boatName, cb.dataset.shipName);
-        cb.checked = on;
-        // 상한에 찼으면 새로 켤 수 없는 칸은 미리 잠근다. 눌러본 뒤에
-        // 거절당하는 것보다 잠겨 있는 편이 낫다. 이미 켠 것은 끌 수 있어야 한다.
-        cb.disabled = !endpoint || (!on && atLimit());
-        cb.title = cb.disabled && endpoint && !on
-          ? `감시는 최대 ${limit}척입니다. 아래 목록에서 하나를 해제하세요.`
-          : '자리가 나면 알림 받기';
-        syncWatchRowVisual(cb);
-      });
-    }
-
-    function updateBanner() {
-      const el = document.getElementById('watch-status');
-      if (!el) return;
-      if (!endpoint) {
-        el.textContent = '알림을 받으려면 먼저 "알림 켜기"를 눌러주세요.';
-        return;
-      }
-      // 서버 상한과 같은 기준(날짜 무관 전체)으로 센다
-      const today = currentDate();
-      const currentDateCount = allWatches.filter(w => w.target_date === today).length;
-      const otherDates = allWatches.length - currentDateCount;
-      let text = `알림 감시 ${allWatches.length}/${limit}척`;
-      if (otherDates > 0) text += ` (다른 날짜 ${otherDates}척 포함)`;
-      if (atLimit()) text += ' — 더 추가하려면 아래에서 하나를 해제하세요';
-      el.textContent = text;
-      el.style.color = atLimit() ? '#b45309' : '';
     }
 
     // base64 공개키를 푸시 API 가 요구하는 Uint8Array 로 바꾼다
@@ -1817,29 +855,24 @@ document.addEventListener('DOMContentLoaded', function(){
       }
     }
 
+    // 알림을 켠다. 켜졌으면 true. 권한 요청·서비스워커 대기·서버 왕복이 이어져 눈에 띄게
+    // 걸릴 수 있어, 부르는 쪽(배 상세 시트)이 그동안 버튼에 도는 표시를 띄운다.
     async function enable() {
-      // 권한 요청·서비스워커 대기·서버 왕복까지 몇 단계가 이어져서 눈에 띄게
-      // 걸릴 수 있는데, 이전엔 그동안 버튼이 아무 반응 없이 가만히 있다가
-      // 갑자기 색이 바뀌어서 "눌렀는데 안 되나?" 하고 오해하기 쉬웠다.
-      // sendTest() 처럼 누르는 즉시 로딩 상태를 보여준다.
-      const btn = document.getElementById('enable-push-btn');
-      if (btn) { btn.disabled = true; btn.textContent = '켜는 중…'; }
       try {
         if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-          showToast('이 브라우저는 웹 푸시를 지원하지 않습니다.', { type: 'error' });
-          return;
+          showToast('이 브라우저는 알림을 지원하지 않아요.', { type: 'error' });
+          return false;
         }
         const info = await (await fetch('/api/push/public-key')).json();
         if (!info.configured) {
           showToast('서버에 알림 키(VAPID)가 아직 설정되지 않았습니다.', { type: 'error' });
-          return;
+          return false;
         }
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
-          showToast('알림 권한이 거부되어 있습니다. 브라우저 설정에서 허용해주세요.', { type: 'error' });
-          return;
+          showToast('알림이 막혀 있어요. 브라우저 설정에서 이 사이트의 알림을 허용해주세요.', { type: 'error' });
+          return false;
         }
-
         const reg = await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription();
         let createdNewSubscription = false;
@@ -1851,68 +884,23 @@ document.addEventListener('DOMContentLoaded', function(){
           createdNewSubscription = true;
         }
         const deviceId = await getOrCreateDeviceId();
-
         const body = await subscribeWithName(sub, deviceId);
         if (!body) {
-          // 이름 입력을 취소했다. 방금 새로 만든 구독이면(원래 없던 걸 이번에
-          // 만든 것) 반드시 되돌려야 한다 - 안 그러면 서버는 이 사람을 전혀
-          // 모르는데 브라우저에만 살아있는 구독이 남아서, 다음에 페이지를
-          // 열 때 restore()가 그걸 보고 "이미 켜져 있다"고 착각해 이름도
-          // 없이 조용히 등록해버린다(실측 버그 - 취소했는데 새로고침하면
-          // 켜진 것처럼 보임).
+          // 이름 입력을 취소했다. 방금 새로 만든 구독이면 반드시 되돌린다 - 안 그러면 서버는
+          // 모르는 구독이 브라우저에만 남아, 다음에 열 때 restore()가 "이미 켜져 있다"고
+          // 착각해 이름도 없이 등록해버린다(실측 버그).
           if (createdNewSubscription) {
             try { await sub.unsubscribe(); } catch (e) { /* 무시 - 최선은 다했다 */ }
           }
-          return;
+          return false;
         }
         endpoint = sub.endpoint;
-
         applyServerState(body);
-        setButtonOn(true);   // 성공 - 버튼 텍스트를 "알림 켜짐"으로 바꾼다
+        return true;
       } catch (e) {
         console.warn('알림 켜기 실패', e);
-        showToast('알림을 켜는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.', { type: 'error' });
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          // 성공 시 setButtonOn 이 이미 텍스트를 바꿔놨다 - 실패/중단이면
-          // "켜는 중…" 에 멈춰있을 테니 원래 문구로 되돌린다.
-          if (btn.textContent === '켜는 중…') btn.textContent = '알림 켜기';
-        }
-      }
-    }
-
-    // 알림을 끈다. 사용자 결정: 끄면 걸어둔 감시도 전부 해제한다 - 다시
-    // 켜면 처음부터 다시 등록해야 한다. 브라우저 쪽 푸시 구독도 실제로
-    // 취소한다(PushSubscription.unsubscribe).
-    async function disable() {
-      const btn = document.getElementById('enable-push-btn');
-      if (btn) { btn.disabled = true; btn.textContent = '끄는 중…'; }
-      try {
-        if ('serviceWorker' in navigator) {
-          const reg = await navigator.serviceWorker.ready;
-          const sub = await reg.pushManager.getSubscription();
-          if (sub) await sub.unsubscribe();
-        }
-        if (endpoint) {
-          await fetch('/api/push/unsubscribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ endpoint })
-          });
-        }
-        applyServerState({ watches: [] });
-        setButtonOn(false);
-      } catch (e) {
-        console.warn('알림 끄기 실패', e);
-        showToast('알림을 끄는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.', { type: 'error' });
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          // 성공 시 setButtonOn 이 이미 "알림 켜기"로 바꿔놨다 - 실패/중단이면
-          // "끄는 중…" 에 멈춰있을 테니 켜져있던 문구로 되돌린다.
-          if (btn.textContent === '끄는 중…') btn.textContent = '알림 켜짐';
-        }
+        showToast('알림을 켜지 못했어요. 잠시 후 다시 시도해주세요.', { type: 'error' });
+        return false;
       }
     }
 
@@ -1929,75 +917,51 @@ document.addEventListener('DOMContentLoaded', function(){
         allWatches = allWatches.filter(w => !(w.target_date === stub.target_date
                                            && w.ship_name === stub.ship_name));
       }
-      updateBanner();
-      renderWatchList();
+      paintWatches();
+      updateNavWatchBadge(allWatches.length);
     }
 
-    async function toggle(cb) {
-      if (!endpoint) {
-        cb.checked = false;
-        showToast('먼저 "알림 켜기"를 눌러 알림을 허용해주세요.', { type: 'info' });
-        return;
-      }
-
-      const k = key(cb.dataset.boatName, cb.dataset.shipName);
-      const turningOn = cb.checked;
-
-      // 카운트를 서버 응답을 기다리지 않고 즉시 반영한다.
-      // 체크한 순간 숫자가 안 움직이면 눌린 건지 아닌지 알 수 없다.
-      // 서버가 거절하면 아래에서 되돌린다.
-      const stub = {
-        boat_id: null, boat_name: cb.dataset.boatName,
-        ship_name: cb.dataset.shipName, target_date: currentDate()
-      };
+    // 배 한 척의 알림을 켜거나 끈다. 아직 알림을 안 켠 기기면 켜는 것부터 한다.
+    // 서버가 받아들였으면 true.
+    async function set(boatName, shipName, turningOn) {
+      // 이미 구독한 기기인지 확인이 끝난 뒤에 판단한다(서비스워커가 안 뜨면 3초까지만)
+      await Promise.race([ready, new Promise(done => setTimeout(done, 3000))]);
+      if (!endpoint && !(await enable())) return false;
+      const k = key(boatName, shipName);
+      const stub = { boat_id: null, boat_name: boatName, ship_name: shipName, target_date: currentDate() };
+      // 누른 순간 화면을 먼저 바꾸고, 서버가 거절하거나 통신이 끊기면 되돌린다.
+      // 켜진 것처럼 보이는데 실제로는 아닌 상태가 최악이다.
       applyLocal(turningOn, k, stub);
-
-      const payload = {
-        endpoint,
-        boat_name: cb.dataset.boatName,
-        ship_name: cb.dataset.shipName,
-        target_date: currentDate()
-      };
-
       let resp, body;
       try {
         resp = await fetch('/api/watches', {
           method: turningOn ? 'POST' : 'DELETE',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ endpoint, boat_name: boatName, ship_name: shipName, target_date: stub.target_date })
         });
         body = await resp.json();
       } catch (e) {
-        // 네트워크 실패도 되돌린다. 켜진 것처럼 보이는데 실제로는 아닌 상태가 최악이다.
         applyLocal(!turningOn, k, stub);
-        cb.checked = !turningOn;
-        syncWatchRowVisual(cb);
-        showToast('통신에 실패했습니다. 다시 시도해주세요.', { type: 'error' });
-        return;
+        showToast('연결이 끊겼어요. 다시 시도해주세요.', { type: 'error' });
+        return false;
       }
-
       if (!resp.ok) {
-        // 상한 초과 등. 서버가 거절했으므로 낙관적 반영을 되돌린다.
         applyLocal(!turningOn, k, stub);
-        cb.checked = !turningOn;
-        syncWatchRowVisual(cb);
-        showToast(body.error || '알림 등록에 실패했습니다.', { type: 'error' });
-        return;
+        showToast(body.error || '알림을 바꾸지 못했어요. 잠시 후 다시 시도해주세요.', { type: 'error' });
+        return false;
       }
       patchWatch(turningOn, k, stub.target_date, body);
+      return true;
     }
 
     // 이미 구독한 브라우저면 화면을 열 때 조용히 상태를 복원한다.
-    // 버튼이 처음부터 "확인 중…"(disabled)으로 떠 있으므로, 구독이 없거나
-    // 서비스워커를 못 쓰거나 복원이 실패한 경로까지 전부 반드시 setButtonOn을
-    // 호출해 확정 상태로 바꿔야 한다 - 안 그러면 "확인 중…"에 영영 멈춘다.
     async function restore() {
-      if (!('serviceWorker' in navigator)) { setButtonOn(false); return; }
+      if (!('serviceWorker' in navigator)) return;
       setNavWatchBadgeLoading();
       try {
         const reg = await navigator.serviceWorker.ready;
         const sub = await reg.pushManager.getSubscription();
-        if (!sub) { setButtonOn(false); updateBanner(); updateNavWatchBadge(0); return; }
+        if (!sub) { updateNavWatchBadge(0); return; }
         endpoint = sub.endpoint;
         // 이 기기의 device_id를 서버에 조용히 재확인/백필한다(응답을
         // 기다리지 않는다 - 실패해도 아래 감시 목록 조회와는 무관하다).
@@ -2013,415 +977,430 @@ document.addEventListener('DOMContentLoaded', function(){
         const body = await (await fetch('/api/watches?endpoint=' +
                                         encodeURIComponent(endpoint))).json();
         applyServerState(body);
-        setButtonOn(true);
       } catch (e) {
         console.warn('감시 상태 복원 실패', e);
-        setButtonOn(false);
         updateNavWatchBadge(0);
       }
     }
 
-    return { isWatched, canWatch, toggle, enable, disable, restore, refreshCheckboxes, sendTest };
+    ready = restore();
+    return { isWatched, set };
   })();
 
-  // watch-checkbox 의 checked/disabled 상태를 감싸는 .bell-toggle 의 시각(아이콘
-  // 글리프, 라벨 텍스트, on 색)에 즉시 반영한다. Watch 모듈 내부 상태와는 무관한
-  // 순수 표시용 로직이다.
+  /* ================= ② 결과 =================
+     run: 지금 보고 있는 조회 한 번. st 는 배 id -> 상태.
+       k: wait 아직(사이트에 묻는 중이거나 차례를 기다림) | done 방금 확인 | lost 못 받음 | skip 멈춤 | none 저장된 값 없음
+       rows: 방금 확인한 값, old: 저장돼 있던 값 */
+  let run = null;
+  let onlyOpen = false;
+  let speciesFilter = new Set();      // 선택된 SPECIES_FILTERS.key 들
+  const SOON_THRESHOLD = 3;
+
+  // 어종 필터 - 복수 선택 가능하고 선택한 어종 중 하나라도 걸리면 보여준다(OR). '자리 있는 배만'과는
+  // AND로 같이 적용된다.
   //
-  // Claude Design 스펙(빈자리 알림 토글 스펙.dc.html)의 지적: 예전 빈 원(◯)은
-  // 체크박스인지 라디오인지 알림인지 구분되지 않고, 선택 후에야 아이콘이
-  // 나타나 "눌러봐야 아는" 상태였다. 그래서 꺼짐에도 음소거 종(🔕)+라벨을
-  // 항상 보여주고, 켜지면 울리는 종(🔔)+초록 배경으로 바뀌게 한다.
-  function syncWatchRowVisual(cb) {
-    const row = cb.closest('.bell-toggle');
-    if (!row) return;
-    row.classList.toggle('bell-on', cb.checked);
-    const label = row.querySelector('.bell-toggle-label');
-    if (label) label.textContent = cb.checked ? BELL_ON : BELL_OFF;
+  // 원문 어종 텍스트 실측(캐시 데이터 확인) 예: "주꾸미, 갑오징어",
+  // "쭈꾸미/갑오징어 출조", "쭈&갑", "쭈&;갑출조", "쭈갑 출조~" - "주꾸미"
+  // 표준 표기와 "쭈꾸미" 낚시업계 표기가 섞여 쓰이고, "쭈갑"은 주꾸미+갑오징어
+  // 줄임말인데 사이에 &, ; 같은 구분자가 끼기도 해서 단순 부분일치("쭈갑"이라는
+  // 문자열 그대로 포함)만으로는 "쭈&갑"류를 놓친다. 그래서 "쭈" 뒤 2글자
+  // 이내에 "갑"이 나오면 줄임말로 보고 주꾸미/갑오징어 둘 다에 매치시킨다.
+  function isJjugapAbbrev(text) { return /쭈.{0,2}갑/.test(text); }
+
+  const SPECIES_FILTERS = [
+    { key: 'cuttlefish', label: '갑오징어', test: t => t.includes('갑오징어') || isJjugapAbbrev(t) },
+    { key: 'octopus', label: '문어', test: t => t.includes('문어') },
+    { key: 'webfoot_octopus', label: '주꾸미', test: t => t.includes('주꾸미') || t.includes('쭈꾸미') || isJjugapAbbrev(t) },
+    { key: 'rockfish', label: '우럭', test: t => t.includes('우럭') },
+    { key: 'flounder', label: '광어', test: t => t.includes('광어') || t.includes('넙치') },
+    { key: 'seabass', label: '농어', test: t => t.includes('농어') },
+    { key: 'red_seabream', label: '참돔', test: t => t.includes('참돔') },
+    { key: 'white_croaker', label: '백조기', test: t => t.includes('백조기') || t.includes('보구치') },
+    { key: 'croaker', label: '민어', test: t => t.includes('민어') },
+  ];
+  // "05:30"/"17:00" -> "11.5시간". 자정을 넘기는 야간 운항 방어로 음수면
+  // +24시간. 시간이 없으면 null.
+  function shiptimeDurationText(row) {
+    if (!row.shiptime_from || !row.shiptime_to) return null;
+    const [fh, fm] = row.shiptime_from.split(':').map(Number);
+    const [th, tm] = row.shiptime_to.split(':').map(Number);
+    let mins = (th * 60 + tm) - (fh * 60 + fm);
+    if (mins <= 0) mins += 24 * 60;
+    const hours = mins / 60;
+    return Number.isInteger(hours) ? `${hours}시간` : `${hours.toFixed(1)}시간`;
+  }
+  const boatById = new Map();
+  REGION_NAMES.forEach(region => regionBoatsData[region].forEach(b => boatById.set(b.id, { ...b, region })));
+
+  function newRun(live) {
+    const names = pickedBoats(), regions = getSelectedRegions(), st = new Map();
+    const boats = [...boatById.values()].filter(b => regions.includes(b.region) && names.has(b.name));
+    boats.forEach(b => st.set(b.id, { k: 'wait', rows: null, old: null }));
+    run = { live, date: dateInput.value, boats, st, streams: new Set(), workers: 4, checkedAt: null, finishedAt: '', stopped: false };
+    onlyOpen = false;
+    speciesFilter.clear();
+    return run;
+  }
+  const isBusy = r => r.streams.size > 0;
+  const rowsOf = s => s.rows || (s.k !== 'wait' && s.old) || [];
+  const isOpen = x => x.status === 'open';
+  const passes = x => (!onlyOpen || isOpen(x)) && matchesSpeciesFilter(x);
+  function matchesSpeciesFilter(r) {
+    if (!speciesFilter.size) return true;
+    return SPECIES_FILTERS.some(s => speciesFilter.has(s.key) && s.test(r.fish || ''));
+  }
+  const allRows = r => r.boats.flatMap(b => rowsOf(r.st.get(b.id)));
+
+  // 서버 값 하나를 화면 값으로. 실시간(entries)과 저장된 값(rows)이 같은 이름을 쓴다.
+  function toRow(e, boat) {
+    const kind = { open: 'open', full: 'closed', reserved: 'closed', maintenance: 'rest', cancelled: 'cancelled' }[e.status] || 'unknown';
+    return { name: e.ship_name || boat.name, status: kind, available: e.available, fish: e.fish || '', from: e.shiptime_from, to: e.shiptime_to, url: e.source_url || boat.url };
+  }
+  const sortShips = rows => rows.sort((a, b) => isOpen(b) - isOpen(a));   // 선단은 자리 있는 배부터(나머지는 온 순서)
+  const LABEL = { closed: '마감', rest: '정비', cancelled: '출항 취소', unknown: '확인 불가' };
+  const timeText = x => x.from ? x.from + (x.to ? '~' + x.to : ' 출항') : '';
+
+  /* 배 한 척 자리. 처음부터 끝까지 같은 자리에 있고, 답이 오면 그 자리만 바뀐다. */
+  function slotHtml(r, b) {
+    const s = r.st.get(b.id);
+    if (s.k === 'wait') {
+      const now = r.asking && r.asking.has(b.id), was = s.old && s.old.find(isOpen);
+      const last = s.old ? `<small>${describeAge(r.checkedAt)}에는 ${was ? (was.available != null ? was.available + '자리' : '자리 있음') : '자리 없음'}</small>` : '';
+      return `<div class="s wait"><span class="t"><span>${UI.esc(b.name)}</span>${last}</span><em>${now ? '<i class="spin"></i>확인 중' : r.live ? '대기' : '<i class="spin"></i>'}</em></div>`;
+    }
+    const rows = rowsOf(s);
+    if (!rows.length) {
+      if (onlyOpen || speciesFilter.size) return '';
+      if (s.k === 'lost') return `<button type="button" class="s err" data-again="${b.id}"><span class="t"><span>${UI.esc(b.name)}</span><small>답을 받지 못했어요</small></span><em>다시 확인</em></button>`;
+      return `<div class="s off"><span class="t"><span>${UI.esc(b.name)}</span></span><em>${s.k === 'skip' ? '확인 안 함' : '저장된 값 없음'}</em></div>`;
+    }
+    const shown = rows.map((x, i) => [x, i]).filter(([x]) => passes(x));
+    return (rows.length > 1 && shown.length ? `<p class="co">${UI.esc(b.name)} ${rows.length}척</p>` : '') + shown.map(([x, i]) => shipHtml(b, x, i)).join('');
+  }
+  function shipHtml(b, x, i) {
+    const watched = Watch.isWatched(b.name, x.name), open = isOpen(x), few = open && x.available != null && x.available <= SOON_THRESHOLD;
+    const sub = open ? `<small>${UI.esc([x.fish, timeText(x), b.port].filter(Boolean).join(', '))}</small>` : '';
+    const right = open ? `<em>${x.available != null ? `<b>${x.available}</b>자리` : '자리 있음'}</em>`
+      : watched ? `<em class="bell">${UI.icon('bell')}${LABEL[x.status]}</em>` : `<em>${LABEL[x.status]}</em>`;
+    return `<button type="button" class="s ${open ? 'ok' : 'off'}${few ? ' few' : ''}" data-ship="${b.id}|${i}"${watched ? ` aria-label="${UI.esc(x.name)} ${LABEL[x.status] || '자리 있음'}, 알림 켜짐"` : ''}><span class="t"><span>${UI.esc(x.name)}</span>${sub}</span>${right}</button>`;
+  }
+  const regionsOf = r => REGION_NAMES.filter(name => r.boats.some(b => b.region === name));
+
+  function renderResults() {
+    const r = run, names = regionsOf(r);
+    $id('results-title').textContent = UI.dateLabel(r.date);
+    $id('results-where').textContent = names.length > 4 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}곳` : names.join(', ');
+    tbody.innerHTML = names.map((name, i) => {
+      const tide = UI.mulddae(r.date, name);
+      return `<h2 id="region-${i}">${UI.esc(name)}${tide ? `<small>${isSouth(name) ? '남해' : '서해'} ${tide}</small>` : ''}</h2><div class="rows">${r.boats.filter(b => b.region === name).map(b => `<div data-slot="${b.id}">${slotHtml(r, b)}</div>`).join('')}</div>`;
+    }).join('') + '<p class="nil" id="nil" hidden></p>';
+    renderHead();
+  }
+  function renderSlot(id, pop) {
+    const el = tbody.querySelector(`[data-slot="${id}"]`);
+    if (!el) return;
+    const had = el.contains(document.activeElement) ? JSON.stringify(document.activeElement.dataset) : '';
+    el.innerHTML = slotHtml(run, boatById.get(id));
+    el.classList.toggle('pop', !!pop);
+    if (had) [...el.querySelectorAll('button')].find(b => JSON.stringify(b.dataset) === had)?.focus({ preventScroll: true });
+  }
+  function renderHead() {
+    const r = run, busy = isBusy(r), total = r.boats.length, rows = allRows(r);
+    const done = r.boats.filter(b => r.st.get(b.id).k !== 'wait').length;
+    $id('open-count').textContent = rows.filter(isOpen).length + '척';
+    $id('results-meta').textContent = busy ? `${total}척 중 ${done}척 확인했어요`
+      : !r.live ? (r.checkedAt ? `${describeAge(r.checkedAt)}에 저장된 값이에요. 지금 자리는 실시간 조회로 확인해주세요` : '저장된 값을 불러오는 중…')
+      : `${r.finishedAt} 확인${r.stopped ? ', 중간에 멈췄어요' : ''}`;
+    $id('prog').hidden = !r.live;
+    $id('prog').firstElementChild.style.width = done / total * 100 + '%';
+    const btn = $id('run-btn');
+    btn.textContent = busy ? '멈추기' : r.live ? '다시 조회' : '실시간 조회';
+    btn.classList.toggle('on', !busy && !r.live);
+
+    const lost = busy ? 0 : r.boats.filter(b => r.st.get(b.id).k === 'lost').length;
+    $id('missing-notice').hidden = !lost;
+    $id('missing-text').textContent = `${lost}척은 답을 받지 못했어요`;
+
+    const names = regionsOf(r), species = SPECIES_FILTERS.filter(s => speciesFilter.has(s.key)).map(s => s.label);
+    const jump = $id('jump'), had = jump.contains(document.activeElement) ? JSON.stringify(document.activeElement.dataset) : '', left = jump.scrollLeft;
+    jump.innerHTML = `<button type="button" data-only aria-pressed="${onlyOpen}">자리 있는 배만</button>` +
+      `<button type="button" data-species aria-pressed="${!!species.length}">${species.length ? UI.esc(species.length > 2 ? species.slice(0, 2).join(', ') + ' 외' : species.join(', ')) : '어종'}</button>` +
+      (names.length > 1 ? names.map((name, i) => `<button type="button" data-jump="${i}">${UI.esc(name)}<b>${r.boats.filter(b => b.region === name).flatMap(b => rowsOf(r.st.get(b.id))).filter(isOpen).length}</b></button>`).join('') : '');
+    jump.scrollLeft = left;
+    if (had) [...jump.children].find(b => JSON.stringify(b.dataset) === had)?.focus({ preventScroll: true });
+
+    // 추려서 아무것도 안 남은 지역은 머리글도 접고, 전부 비면 왜 비었는지 적는다
+    let any = false;
+    tbody.querySelectorAll('.rows').forEach(el => {
+      const some = !!el.querySelector('.s');
+      any = any || some;
+      el.hidden = el.previousElementSibling.hidden = !some;
+    });
+    const nil = $id('nil');
+    if (nil) { nil.hidden = any; nil.textContent = '이 조건에 맞는 배가 없어요. 위의 단추를 다시 누르면 모두 보여요.'; }
+  }
+  // 감시 목록이 바뀌면(켜고 끄기, 상태 복원) 종 표시를 다시 그린다
+  function paintWatches() { if (run && !$id('result').hidden) run.boats.forEach(b => renderSlot(b.id)); }
+
+  /* 지금 사이트에 묻고 있는 배. 서버는 보낸 순서대로 workers 척씩 동시에 묻는다. */
+  function markAsking(r) {
+    const before = r.asking || new Set();
+    r.asking = new Set([...r.streams].flatMap(q => q.ids.filter(id => r.st.get(id).k === 'wait').slice(0, r.workers)));
+    r.boats.forEach(b => { if (before.has(b.id) !== r.asking.has(b.id)) renderSlot(b.id); });
   }
 
-  // onlyBoats 를 주면 그 배들만 조회한다 (잘렸을 때 재조회용).
+  // onlyBoats(배 id 목록)를 주면 그 배만 조회한다(못 받은 배 다시 받기, 한 척 다시 확인).
   async function loadStatusResults(onlyBoats) {
-    const params = new URLSearchParams(new FormData(form));
-    if (onlyBoats && onlyBoats.length) {
-      params.delete('boats');
-      for (const name of onlyBoats) params.append('boats', name);
+    const r = run, params = new URLSearchParams(new FormData(form));
+    const boats = onlyBoats ? r.boats.filter(b => onlyBoats.includes(b.id)) : r.boats;
+    if (onlyBoats) { params.delete('boats'); boats.forEach(b => params.append('boats', b.name)); }
+    const stream = { ids: boats.map(b => b.id), abort: new AbortController() };
+    r.streams.add(stream);
+    r.stopped = false;
+    markAsking(r);
+    renderHead();
+    if (!onlyBoats) announce(`${boats.length}척 조회를 시작했어요`);
+    let seen = 0;
+    function take(line) {
+      if (!line.trim()) return;
+      const result = JSON.parse(line);
+      if (result.type === 'start') { r.workers = Number(result.max_workers) || r.workers; markAsking(r); return; }
+      if (result.type === 'end' || !r.st.has(result.boat_id)) return;
+      const boat = boatById.get(result.boat_id), s = r.st.get(result.boat_id);
+      s.rows = sortShips((result.entries || []).map(e => toRow(e, boat)));
+      s.k = 'done';
+      seen += 1;
+      if (run !== r) return;
+      renderSlot(boat.id, true);
+      markAsking(r);
+      renderHead();
+      if (!onlyBoats && boats.length > 3 && seen === Math.ceil(boats.length / 2)) announce(`${boats.length}척 중 ${seen}척 확인했어요`);
     }
-    // 이번에 실제로 조회할 배 이름 집합 - 아래 캐시 시드를 이 범위로 좁히는 데 쓴다
-    // (버그 실측: "전체" 조회 후 지역을 좁혀 다시 조회하면 이전 "전체" 결과가
-    // 안 지워지고 그대로 남아 있었다 - 새로 도착하는 라이브 결과는 "이번에
-    // 조회한 배"뿐인데, 캐시 시드는 지난번 조회 범위 전체를 그대로 가져와서
-    // 새 범위 밖의 배는 그걸 걷어낼 라이브 응답이 영영 안 와 남아 있었다).
-    const targetBoatNames = new Set(params.getAll('boats'));
-    const streamedRows = [];
-    const replacedBoats = new Set();   // 라이브 결과로 이미 갈아끼운 배
-    let sawEnd = false;
-    let missingBoats = [];
-    const missingNotice = document.getElementById('missing-notice');
-    const missingText = document.getElementById('missing-text');
-    if (missingNotice) missingNotice.style.display = 'none';
-    const resultsMeta = document.getElementById('results-meta');
-    let totalBoats = 0;
-    let completedBoats = 0;
-
-    function updateResultsTitle(isComplete = false) {
-      if (!resultsMeta) return;
-      const dateLabel = fmtShortDateLabel(currentQueryDate());
-      if (totalBoats === 0) {
-        resultsFinalLabel = '(실시간)';
-        resultsFinalDate = dateLabel;
-        resultsMeta.textContent = `0척 · ${dateLabel} 기준 (실시간)`;
-      } else if (isComplete) {
-        resultsFinalLabel = '(실시간)';
-        resultsFinalDate = dateLabel;
-        resultsMeta.textContent = `${completedBoats}척 · ${dateLabel} 기준 (실시간)${speciesFilterSuffix()}`;
-      } else {
-        resultsFinalLabel = '';   // 스트리밍 진행 중엔 renderRows가 척수를 덮어쓰지 않게 비워둔다
-        resultsMeta.textContent = `${completedBoats}/${totalBoats}척 조회 중 · ${dateLabel} 기준`;
-      }
-    }
-
-    tbody.innerHTML = '';
     try {
       const response = await fetch('{{ url_for("views.api_status") }}', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: params
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params, signal: stream.abort.signal
       });
       if (!response.ok || !response.body) throw new Error('예약 조회 API 오류: ' + response.status);
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
+      const reader = response.body.getReader(), decoder = new TextDecoder();
       let buffer = '';
       while (true) {
-        const {value, done} = await reader.read();
-        buffer += decoder.decode(value || new Uint8Array(), {stream: !done});
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const result = JSON.parse(line);
-          if (result.type === 'start') {
-            totalBoats = Number(result.total) || 0;
-            completedBoats = 0;
-            updateResultsTitle();
-            // 캐시가 이미 깔려 있으면 지우지 않는다. 라이브 결과가 하나씩
-            // 도착하는 2분 동안 빈 화면을 보여줄 이유가 없다.
-            if (!lastRenderedRows.length) {
-              tbody.innerHTML = '<div class="empty-results">조회 준비 중...</div>';
-            }
-            setCacheNotice('실시간 조회 중… 도착하는 대로 갱신됩니다.');
-            // 캐시로 깔린 행을 출발점으로 삼는다. 배별 결과가 도착할 때마다
-            // 그 배의 캐시 행만 걷어내고 갈아끼운다. 그래야 카드가 71장에서
-            // 1장으로 줄었다가 다시 차오르는 꼴이 안 난다. 단, 이번 조회
-            // 범위 밖의 배까지 그대로 들고 오면 안 된다(그 배는 새 라이브
-            // 응답이 영영 안 와서 걷어낼 기회가 없다 - 위 targetBoatNames로
-            // 미리 좁힌다).
-            streamedRows.length = 0;
-            streamedRows.push(...(targetBoatNames.size
-              ? lastRenderedRows.filter(r => targetBoatNames.has(r.registered_name))
-              : lastRenderedRows));
-            continue;
-          }
-
-          // 이 배의 캐시 행을 걷어낸다 (배당 한 번만)
-          const liveName = result.registered_name;
-          if (liveName && !replacedBoats.has(liveName)) {
-            replacedBoats.add(liveName);
-            for (let i = streamedRows.length - 1; i >= 0; i--) {
-              if (streamedRows[i].registered_name === liveName) streamedRows.splice(i, 1);
-            }
-          }
-          if (result.type === 'end') {
-            sawEnd = true;
-            missingBoats = result.missing || [];
-            continue;
-          }
-          completedBoats += 1;
-          updateResultsTitle();
-          // 오버레이에도 진행률을 보여준다. 2분 동안 '조회 중...' 만 떠 있으면
-          // 멈춘 것인지 도는 것인지 알 수 없다.
-          setLoadingMessage(`데이터 조회 중... ${completedBoats}/${totalBoats}척`);
-          if (completedBoats === Math.ceil(totalBoats / 2)) announce(`${totalBoats}척 중 ${completedBoats}척 확인했어요`);
-          for (const entry of (result.entries || [])) {
-            streamedRows.push({
-              city: result.city || '', port: result.port || '',
-              registered_name: result.registered_name || '',
-              note: result.note || '',
-              mulddae: result.mulddae || '',
-              fish: entry.fish || '', ship_name: entry.ship_name || result.registered_name || '',
-              status_text: entry.display_status || entry.raw_status_text || (entry.status === 'unknown' ? '알 수 없음' : entry.status) || '알 수 없음',
-              status_class: entry.status === 'full' || entry.status === 'reserved' ? 'closed'
-                            : entry.status === 'maintenance' ? 'maintenance'
-                            : entry.status === 'cancelled' ? 'danger'
-                            : (entry.status || 'unknown'),
-              available: entry.available, url: entry.source_url || '', url_path: entry.url_path || '',
-              shiptime_from: entry.shiptime_from || null, shiptime_to: entry.shiptime_to || null
-            });
-          }
-          // 도착할 때마다 현재 선택된 정렬 기준으로 다시 정렬해서 그린다. 그래야
-          // 스트리밍 도중 사용자가 정렬을 바꿔도 이후 도착분이 도착 순서로
-          // 뒤에 붙지 않고 계속 그 기준을 따른다.
-          sortRows(streamedRows, currentSortKey, 'asc');
-          renderRows(streamedRows);
-        }
+        lines.forEach(take);
         if (done) break;
       }
-      if (buffer.trim()) { sortRows(streamedRows, currentSortKey, 'asc'); renderRows(streamedRows); }
-      // 스트림이 끝난 뒤에도 같은 기준으로 마지막 정렬을 한 번 더 보장한다.
-      sortRows(streamedRows, currentSortKey, 'asc');
-      renderRows(streamedRows);
-      updateResultsTitle(totalBoats > 0 && completedBoats === totalBoats);
-      const bookable = streamedRows.filter(r => r.status_class === 'open').length;
-      announce(`조회가 끝났어요. ${completedBoats}척 중 예약 가능 ${bookable}척`);
-      setCacheNotice(sawEnd ? '방금 실시간으로 조회한 결과입니다.' : '');
-
-      // 'end' 마커를 못 받았다면 서버가 스트림을 중간에 끊은 것이다.
-      // 그 경우 프론트는 어떤 배가 빠졌는지 모르므로 개수만 알려준다.
-      if (!sawEnd && totalBoats > 0) {
-        const shortfall = totalBoats - completedBoats;
-        if (shortfall > 0 && missingNotice && missingText) {
-          missingText.textContent =
-            `${totalBoats}척 중 ${completedBoats}척만 받고 연결이 끊겼습니다 (${shortfall}척 누락).`;
-          missingNotice.dataset.missing = '';
-          missingNotice.style.display = '';
-        }
-      } else if (missingBoats.length && missingNotice && missingText) {
-        missingText.textContent =
-          `${missingBoats.length}척을 가져오지 못했습니다: ${missingBoats.slice(0, 5).join(', ')}` +
-          (missingBoats.length > 5 ? ' 외' : '');
-        missingNotice.dataset.missing = JSON.stringify(missingBoats);
-        missingNotice.style.display = '';
-      }
+      take(buffer);
     } catch (error) {
-      console.error(error);
-      tbody.innerHTML = '<div class="empty-results">예약 조회 중 오류가 발생했습니다.</div>';
+      if (!stream.abort.signal.aborted) console.error(error);
     } finally {
-      // 가림막이 아직 떠 있을 때만 결과로 데려간다. "저장된 결과 먼저 보기"로 이미 보고
-      // 있거나, 못 받은 배만 다시 조회한 경우엔 읽던 자리를 뺏지 않는다.
-      const wasWaiting = overlay.style.display === 'flex';
-      overlay.style.display = 'none';
-      isSearching = false;
-      updateSearchButton();
-      if (wasWaiting) revealResults();
+      // 스트림이 중간에 끊겼거나 서버가 빠뜨린 배. 저장된 값이 있어도 방금 값처럼 보이지 않게 따로 적는다.
+      const left = stream.ids.filter(id => r.st.get(id).k === 'wait');
+      left.forEach(id => { r.st.get(id).k = stream.abort.signal.aborted ? 'skip' : 'lost'; r.st.get(id).old = null; });
+      r.streams.delete(stream);
+      const now = new Date();
+      r.finishedAt = `${now.getHours()}:${UI.pad(now.getMinutes())}`;
+      if (run === r && !$id('result').hidden) {
+        left.forEach(id => renderSlot(id));
+        markAsking(r);
+        renderHead();
+        if (!isBusy(r)) announce(`조회가 끝났어요. 자리 있는 배 ${allRows(r).filter(isOpen).length}척`);
+      }
     }
   }
-
-  // 결과는 조건 입력과 통계 카드 아래(모바일에서 약 1,500px)에 있어서, 조회가 끝나도
-  // 화면이 그대로면 아무 일도 없었던 것처럼 보였다.
-  function revealResults() {
-    const missing = document.getElementById('missing-notice');
-    const target = missing && missing.style.display !== 'none' ? missing : document.getElementById('results-header');
-    const title = document.getElementById('results-title');
-    if (title) title.focus({ preventScroll: true });
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (target) target.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  function stopRun() {
+    if (!run) return;
+    run.stopped = isBusy(run);
+    run.streams.forEach(q => q.abort.abort());
+  }
+  function retryBoats(ids) {
+    ids.forEach(id => { run.st.set(id, { k: 'wait', rows: null, old: null }); });
+    ids.forEach(id => renderSlot(id));
+    loadStatusResults(ids);
   }
 
-  // 조회 조건을 주소에 남긴다. 새로고침하거나 다른 화면에 갔다 와도(뒤로 가기) 같은
-  // 날짜·지역이 살아 있고, 아래 restoreSearchFromUrl 이 저장된 결과를 바로 깔아준다.
-  function rememberLastPick() {
-    const names = (sel) => Array.from(form.querySelectorAll(sel)).map(cb => cb.value);
-    const boats = names('input[name="boats"]:checked');
-    const all = names('input[name="boats"]').length === boats.length;
+  // ------------------------------------------------------------------
+  // 저장된 값(스냅샷)은 바로 온다. 실시간 조회 중에는 답을 기다리는 배 밑에 "23분 전에는 5자리"로
+  // 깔아 두고, 주소로 다시 열었을 때는 그 값을 먼저 보여준다. 언제 확인된 값인지는 반드시
+  // 밝힌다. 숨기면 낡은 값을 최신으로 착각한다.
+  // ------------------------------------------------------------------
+  async function loadCachedResults(r) {
+    const params = new URLSearchParams(new FormData(form));
+    params.delete('year'); params.delete('month'); params.delete('day'); params.delete('csrf_token');
+    params.set('date', r.date);
     try {
-      // 전부 골랐으면 배 이름은 비워 둔다 - 나중에 새로 등록된 배도 같이 선택되게.
-      localStorage.setItem(LAST_PICK_KEY, JSON.stringify({ regions: names('input[name="regions"]:checked'), boats: all ? [] : boats }));
-    } catch (e) { /* 저장이 막힌 브라우저 - 기억만 못 할 뿐 조회는 된다 */ }
+      const resp = await fetch('/api/status/cached?' + params.toString());
+      if (!resp.ok) return false;
+      const body = await resp.json();
+      if (run !== r || !body.rows || !body.rows.length) return false;
+      r.checkedAt = body.checked_at;
+      const byBoat = new Map();
+      body.rows.forEach(x => { if (r.st.has(x.boat_id)) (byBoat.get(x.boat_id) || byBoat.set(x.boat_id, []).get(x.boat_id)).push(toRow(x, boatById.get(x.boat_id))); });
+      byBoat.forEach((rows, id) => {
+        const s = r.st.get(id);
+        if (s.k !== 'wait') return;                // 실시간 답이 먼저 왔다
+        s.old = sortShips(rows);
+        if (r.live) renderSlot(id);
+      });
+      return byBoat.size > 0;
+    } catch (e) {
+      console.warn('저장된 값 조회 실패', e);
+      return false;
+    }
   }
-
-  function rememberSearchInUrl() {
-    const [y, m, d] = currentQueryDate().split('-');
-    const q = new URLSearchParams({ year: y, month: String(Number(m)), day: String(Number(d)) });
-    form.querySelectorAll('input[name="regions"]:checked').forEach(cb => q.append('regions', cb.value));
-    // 배는 일부만 골랐을 때만 적는다 - 전부면 지역만으로 같고, 주소가 수 KB 로 길어진다.
-    const boats = Array.from(form.querySelectorAll('input[name="boats"]'));
-    const picked = boats.filter(cb => cb.checked);
-    if (picked.length < boats.length) picked.forEach(cb => q.append('boats', cb.value));
-    history.replaceState(history.state, '', location.pathname + '?' + q.toString());
-  }
-
-  async function restoreSearchFromUrl() {
-    const q = new URLSearchParams(location.search);
-    if (!q.get('year') || !q.get('month') || !q.get('day')) return;
-    tbody.innerHTML = '<div class="empty-results"><span class="mini-spinner"></span> 저장된 결과를 불러오는 중…</div>';
-    const shown = await loadCachedResults({ restoring: true });
-    if (shown || isSearching) return;
-    setCacheNotice('');
-    tbody.innerHTML = '<div class="empty-results">이 날짜로 저장된 결과가 없습니다.<br>위의 조회 버튼을 누르면 실시간으로 가져옵니다.</div>';
-  }
-
-  // ------------------------------------------------------------------
-  // 캐시 우선 표시.
-  //
-  // 라이브 조회는 71척에 약 2분이 걸린다. 그동안 사용자는 빈 화면을 본다.
-  // 저장된 스냅샷이 있으면 그걸 먼저 즉시 깔아놓고, 라이브 결과가 도착하는
-  // 대로 덮어쓴다. 언제 확인된 값인지는 반드시 밝힌다. 숨기면 낡은 값을
-  // 최신으로 착각한다.
-  // ------------------------------------------------------------------
-  function currentQueryDate() {
-    const di = document.getElementById('date');
-    if (di && di.value) return di.value;
-    const f = document.getElementById('status-form');
-    const y = f.querySelector('[name=year]').value;
-    const m = String(f.querySelector('[name=month]').value).padStart(2, '0');
-    const d = String(f.querySelector('[name=day]').value).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-
   function describeAge(iso) {
     if (!iso) return '';
     // 서버는 UTC naive 로 내려준다. Z 를 붙여 UTC 임을 명시한다.
     const then = new Date(/[Zz+]/.test(iso) ? iso : iso + 'Z');
     const minutes = Math.max(0, Math.round((Date.now() - then.getTime()) / 60000));
-    if (minutes < 1) return '방금';
+    if (minutes < 1) return '조금 전';
     if (minutes < 60) return `${minutes}분 전`;
     const hours = Math.round(minutes / 60);
-    if (hours < 24) return `${hours}시간 전`;
-    return `${Math.round(hours / 24)}일 전`;
+    return hours < 24 ? `${hours}시간 전` : `${Math.round(hours / 24)}일 전`;
+  }
+  function announce(text) {
+    const el = $id('search-live');
+    if (el.textContent !== text) el.textContent = text;
   }
 
-  function cachedRowToDisplayRow(r) {
-    return {
-      city: r.city || '', port: r.port || '',
-      registered_name: r.registered_name || '',
-      note: r.note || '',
-      mulddae: r.mulddae || '',
-      fish: r.fish || '',
-      ship_name: r.ship_name || r.registered_name || '',
-      status_text: r.display_status || (r.status === 'unknown' ? '알 수 없음' : r.status) || '알 수 없음',
-      status_class: (r.status === 'full' || r.status === 'reserved') ? 'closed'
-                    : r.status === 'maintenance' ? 'maintenance'
-                    : r.status === 'cancelled' ? 'danger'
-                    : (r.status || 'unknown'),
-      available: r.available,
-      url: r.source_url || '', url_path: r.source_url || '',
-      shiptime_from: r.shiptime_from || null, shiptime_to: r.shiptime_to || null
+  /* 화면 오가기 */
+  function show(name) {
+    $id('result').hidden = name !== 'result';
+    form.hidden = name === 'result';
+    window.scrollTo(0, 0);
+  }
+  function fillDateFields() {
+    const [y, m, d] = dateInput.value.split('-');
+    $id('year').value = y; $id('month').value = Number(m); $id('day').value = Number(d);
+  }
+  function startSearch() {
+    if ($id('searchBtn').disabled) return;
+    stopRun();
+    fillDateFields();
+    const r = newRun(true);
+    if (form.hidden) history.replaceState({ result: true }, '', searchUrl());
+    else history.pushState({ result: true, fromPick: true }, '', searchUrl());
+    rememberLastPick();
+    show('result');
+    renderResults();
+    $id('results-title').focus({ preventScroll: true });
+    loadCachedResults(r);
+    loadStatusResults();
+  }
+  form.addEventListener('submit', e => { e.preventDefault(); startSearch(); });
+
+  // 조회 조건을 주소에 남긴다. 새로고침하거나 다른 화면에 갔다 와도 같은 날짜·지역이 살아 있다.
+  function searchUrl() {
+    const [y, m, d] = dateInput.value.split('-');
+    const q = new URLSearchParams({ year: y, month: Number(m), day: Number(d) });
+    form.querySelectorAll('input[name="regions"]:checked').forEach(cb => q.append('regions', cb.value));
+    // 배는 일부만 골랐을 때만 적는다 - 전부면 지역만으로 같고, 주소가 수 KB 로 길어진다.
+    const boats = boatBoxes(), picked = boats.filter(cb => cb.checked);
+    if (picked.length < boats.length) picked.forEach(cb => q.append('boats', cb.value));
+    return location.pathname + '?' + q.toString();
+  }
+  function rememberLastPick() {
+    const boats = boatBoxes(), picked = boats.filter(cb => cb.checked).map(cb => cb.value);
+    try {
+      // 전부 골랐으면 배 이름은 비워 둔다 - 나중에 새로 등록된 배도 같이 선택되게.
+      localStorage.setItem(LAST_PICK_KEY, JSON.stringify({ regions: allBox.checked ? ['전체'] : getSelectedRegions(), boats: picked.length === boats.length ? [] : picked }));
+    } catch (e) { /* 저장이 막힌 브라우저 - 기억만 못 할 뿐 조회는 된다 */ }
+  }
+  function backToPick() {
+    stopRun();
+    if (history.state && history.state.fromPick) { history.back(); return; }
+    history.replaceState(null, '', location.pathname);
+    show('pick');
+  }
+  window.addEventListener('popstate', () => {
+    UI.close();
+    if (history.state && history.state.result && run) { show('result'); renderResults(); }
+    else { stopRun(); show('pick'); }
+  });
+
+  // 주소에 날짜가 있으면 저장된 값을 바로 보여준다. 여기서 실시간 조회를 돌리면 새로고침
+  // 한 번이 곧 전 척 수집이 된다(약 2분, 저사양 서버). 지금 값은 버튼을 눌러 받는다.
+  async function restoreSearchFromUrl() {
+    const q = new URLSearchParams(location.search);
+    if (!q.get('year') || !q.get('month') || !q.get('day') || $id('searchBtn').disabled) return;
+    const r = newRun(false);
+    show('result');
+    renderResults();
+    const found = await loadCachedResults(r);
+    if (run !== r) return;
+    if (!found) { run = null; show('pick'); return; }
+    r.boats.forEach(b => { r.st.get(b.id).k = r.st.get(b.id).old ? 'old' : 'none'; });
+    renderResults();
+  }
+
+  $id('back-btn').addEventListener('click', backToPick);
+  $id('run-btn').addEventListener('click', () => { if (isBusy(run)) stopRun(); else startSearch(); });
+  $id('retry-missing-btn').addEventListener('click', () => retryBoats(run.boats.filter(b => run.st.get(b.id).k === 'lost').map(b => b.id)));
+  $id('jump').addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.jump) {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $id('region-' + t.dataset.jump).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    } else if ('only' in t.dataset) { onlyOpen = !onlyOpen; renderResults(); }
+    else openSpecies();
+  });
+  tbody.addEventListener('click', e => {
+    const t = e.target.closest('[data-ship],[data-again]');
+    if (!t) return;
+    if (t.dataset.again) retryBoats([Number(t.dataset.again)]);
+    else openShip(t.dataset.ship);
+  });
+
+  /* 어종으로 추리기. 여러 개를 고르면 그중 하나라도 잡는 배가 남는다. */
+  function openSpecies() {
+    const rows = allRows(run), list = SPECIES_FILTERS.map(s => ({ s, n: rows.filter(x => s.test(x.fish)).length }))
+      .filter(x => x.n || speciesFilter.has(x.s.key)).sort((a, b) => b.n - a.n);
+    const el = UI.sheet(UI.head('어종', list.length ? '여러 개를 골라도 돼요' : '아직 어종이 적힌 배가 없어요') + list.map(({ s, n }) =>
+      `<button type="button" class="ck" role="checkbox" aria-checked="${speciesFilter.has(s.key)}" data-key="${s.key}"><span class="tick">${UI.icon('ok')}</span>${s.label}<small>${n}척</small></button>`).join('') +
+      '<button type="button" class="pri" style="margin-top:12px" data-close>완료</button>', { label: '어종 고르기' });
+    el.onclick = e => {
+      const t = e.target.closest('[data-key]');
+      if (!t) return;
+      const on = !speciesFilter.delete(t.dataset.key);
+      if (on) speciesFilter.add(t.dataset.key);
+      t.setAttribute('aria-checked', on);
+      renderResults();
     };
   }
 
-  function announce(text) {
-    const el = document.getElementById('search-live');
-    if (el && el.textContent !== text) el.textContent = text;
+  /* 배 상세 */
+  function openShip(ref) {
+    const [id, i] = ref.split('|').map(Number), b = boatById.get(id), x = rowsOf(run.st.get(id))[i], date = run.date;
+    if (!x) return;
+    const open = isOpen(x), watched = Watch.isWatched(b.name, x.name), hours = shiptimeDurationText({ shiptime_from: x.from, shiptime_to: x.to });
+    const say = open ? (x.available != null ? `<b>${x.available}</b>자리 남았어요` : '자리가 있어요')
+      : { closed: '마감됐어요', rest: '정비로 쉬어요', cancelled: '출항이 취소됐어요', unknown: '자리를 읽지 못했어요' }[x.status];
+    const facts = [['날짜', UI.dateLabel(date)], ['물때', UI.mulddae(date, b.region)], ['어종', x.fish], [x.to ? '운항' : '출항', x.from ? (x.to ? `${x.from}~${x.to} (${hours})` : x.from) : '']];
+    const link = (cls, text) => `<a class="${cls}" href="${UI.esc(x.url)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+    const bell = cls => `<button type="button" class="${cls}" data-do="watch">${watched ? '알림 끄기' : '자리 나면 알림 받기'}</button>`;
+    const el = UI.sheet(UI.head(x.name, `${b.region} ${b.port}`) + `<div class="num${open && x.available <= SOON_THRESHOLD ? ' few' : ''}">${say}</div>` +
+      `<dl class="dl">${facts.filter(f => f[1]).map(([k, v]) => `<dt>${k}</dt><dd>${UI.esc(v)}</dd>`).join('')}</dl>${b.note ? `<p class="memo">${UI.esc(b.note)}</p>` : ''}` +
+      (open ? link('pri', '예약하러 가기') : x.status === 'unknown' ? link('pri', '예약 사이트에서 확인') : bell('pri')) +
+      `<div class="act">${open ? '' : x.status === 'unknown' ? bell('sec') : link('sec', '예약 사이트')}<button type="button" class="sec" data-do="weather">이날 날씨</button></div>` +
+      // 이미 알림을 걸어 둔 배에 자리가 났으면 여기서 끌 수 있어야 한다
+      (open && watched ? '<button type="button" class="lnk" data-do="watch">알림 끄기</button>' : '') +
+      (x.status === 'unknown' ? '<button type="button" class="lnk" data-do="again">이 배만 다시 확인</button>' : ''), { label: x.name });
+    el.onclick = async e => {
+      const t = e.target.closest('[data-do]');
+      if (!t) return;
+      if (t.dataset.do === 'weather') { UI.close(); openWeatherPopup(b.region, b.port, date); return; }
+      if (t.dataset.do === 'again') { UI.close(); retryBoats([id]); return; }
+      t.disabled = true;
+      t.innerHTML = '<i class="spin"></i>' + (watched ? '끄는 중' : '켜는 중');
+      const ok = await Watch.set(b.name, x.name, !watched);
+      if (!UI.isOpen() || !el.contains(t)) return;
+      if (!ok) { t.disabled = false; t.textContent = watched ? '알림 끄기' : '자리 나면 알림 받기'; return; }
+      UI.close();
+      showToast(watched ? '알림을 껐어요' : '자리가 나면 알려드릴게요', { type: 'success' });
+    };
   }
-
-  function setLoadingMessage(text) {
-    const el = document.getElementById('loading-msg');
-    if (el) el.textContent = text;
-  }
-
-  function setCacheNotice(text, tone) {
-    const el = document.getElementById('cache-notice');
-    if (!el) return;
-    if (!text) { el.style.display = 'none'; return; }
-    el.textContent = text;
-    el.style.color = tone === 'stale' ? '#b45309' : '';
-    el.style.display = '';
-  }
-
-  async function loadCachedResults(opts) {
-    const restoring = !!(opts && opts.restoring);
-    const params = new URLSearchParams(new FormData(form));
-    params.delete('year'); params.delete('month'); params.delete('day');
-    params.set('date', currentQueryDate());
-
-    try {
-      const resp = await fetch('/api/status/cached?' + params.toString());
-      if (!resp.ok) return false;
-      const body = await resp.json();
-      // 되살리는 사이 사용자가 조회를 눌렀으면 실시간 결과를 덮어쓰지 않는다.
-      if (restoring && isSearching) return false;
-      if (!body.rows || !body.rows.length) {
-        setCacheNotice('저장된 결과가 없습니다. 실시간 조회로 가져옵니다.');
-        return false;
-      }
-
-      const rows = body.rows.map(cachedRowToDisplayRow);
-      sortRows(rows, currentSortKey, 'asc');
-      renderRows(rows);
-
-      const age = describeAge(body.checked_at);
-      const minutes = body.checked_at
-        ? (Date.now() - new Date(body.checked_at + 'Z').getTime()) / 60000 : 0;
-      setCacheNotice(
-        `저장된 결과 (${age} 확인, ${body.boat_count}/${body.total_boats}척). ` +
-        `최신 상태는 "조회"를 눌러주세요.`,
-        minutes > 180 ? 'stale' : 'fresh');
-
-      const resultsMeta = document.getElementById('results-meta');
-      if (resultsMeta) {
-        resultsFinalLabel = '(저장된 값)';
-        resultsFinalDate = fmtShortDateLabel(currentQueryDate());
-        resultsMeta.textContent = `${body.boat_count}척 · ${resultsFinalDate} 기준 (저장된 값)${speciesFilterSuffix()}`;
-      }
-      return true;
-    } catch (e) {
-      console.warn('캐시 조회 실패', e);
-      return false;
-    }
-  }
-
-  // 오버레이 닫기. 조회는 계속 돌고, 도착하는 대로 카드가 갱신된다.
-  (function bindDismissOverlay() {
-    const btn = document.getElementById('dismiss-overlay-btn');
-    const el = document.getElementById('loading-overlay');
-    if (!btn || !el) return;
-    btn.addEventListener('click', () => { el.style.display = 'none'; revealResults(); });
-  })();
-
-  // 알림 켜기/끄기 버튼 + 테스트 발송 + 이미 구독한 브라우저의 상태 복원
-  (function bindPush() {
-    const btn = document.getElementById('enable-push-btn');
-    if (btn) btn.addEventListener('click', function () {
-      // 켜져 있으면(class="on", 라벨이 "알림 켜짐") 누르는 것은 끄는 동작이다.
-      if (this.classList.contains('on')) {
-        Watch.disable();
-        return;
-      }
-      Watch.enable();
-    });
-    const test = document.getElementById('test-push-btn');
-    if (test) test.addEventListener('click', () => Watch.sendTest());
-    Watch.restore();
-  })();
-
-  // 누락된 배만 다시 조회. 서버가 어떤 배가 빠졌는지 알려준 경우에만
-  // 부분 재조회가 가능하고, 스트림이 통째로 끊겼으면 전체를 다시 돈다.
-  (function bindRetryMissing() {
-    const retryBtn = document.getElementById('retry-missing-btn');
-    const missingNotice = document.getElementById('missing-notice');
-    if (!retryBtn || !missingNotice) return;
-    retryBtn.addEventListener('click', function () {
-      let names = [];
-      try { names = JSON.parse(missingNotice.dataset.missing || '[]'); } catch (e) { names = []; }
-      missingNotice.style.display = 'none';
-      loadStatusResults(names.length ? names : undefined);
-    });
-  })();
-
-  // 결과 정렬 버튼: 예약가능순 / 지역별. 누르는 즉시 현재 화면의 결과(lastRenderedRows)를
-  // 재정렬해서 다시 그린다 - 다시 조회할 필요 없다. 고른 기준은 currentSortKey 에
-  // 저장되고, 스트리밍 중 새로 도착하는 결과도 그 기준을 계속 따른다(loadStatusResults 참고).
-  (function bindSortToggle() {
-    const box = document.getElementById('sort-toggle');
-    if (!box) return;
-    const buttons = Array.from(box.querySelectorAll('.sort-toggle-btn'));
-    buttons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const sortKey = btn.dataset.sortKey;
-        if (!sortKey || sortKey === currentSortKey) return;
-        currentSortKey = sortKey;
-        buttons.forEach(function (b) {
-          b.classList.toggle('is-active', b === btn);
-          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-        });
-        if (lastRenderedRows.length) {
-          sortRows(lastRenderedRows, currentSortKey, 'asc');
-          renderRows(lastRenderedRows);
-        }
-      });
-    });
-  })();
 
   // ====== 금어기 · 해제일 정보 팝업 ======
   // 데이터 출처: 수산자원관리법 시행령 [별표 1](사용자가 국가법령정보센터
@@ -2513,8 +1492,7 @@ document.addEventListener('DOMContentLoaded', function(){
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'ban-sea-tab' + (sea === banSea ? ' is-active' : '');
-        const icon = sea === '서해' ? '🌅' : sea === '남해' ? '🏝' : '🗻';
-        b.innerHTML = icon + ' ' + sea + ' <span class="ban-sea-tab-badge">' + speciesForSea(sea).length + '종</span>';
+        b.innerHTML = sea + ' <span class="ban-sea-tab-badge">' + speciesForSea(sea).length + '종</span>';
         b.addEventListener('click', function () { banSea = sea; renderAll(); });
         box.appendChild(b);
       });
@@ -2680,651 +1658,34 @@ document.addEventListener('DOMContentLoaded', function(){
       renderBody();
     }
 
-    function updateBadge() {
-      const now = new Date();
-      const nowMonth = now.getMonth() + 1;
-      const openN = speciesForSea('서해').filter(f => !f.alwaysClosed && banStatus(f, nowMonth).kind === 'open').length;
-      const badge = document.getElementById('ban-info-btn-badge');
-      if (badge) badge.textContent = openN + '종 해제';
-    }
-    updateBadge();
-
     function openPopup() {
       const dateInput = document.getElementById('date');
       const iso = dateInput && dateInput.value;
       banMonth = iso ? Number(iso.slice(5, 7)) : new Date().getMonth() + 1;
       renderAll();
       popup.hidden = false;
+      release = aftOpenDialog(popup.querySelector('.ban-popup-box'), { label: '금어기 정보', onClose: closePopup, initialFocus: document.getElementById('ban-popup-close') });
     }
-    function closePopup() { popup.hidden = true; }
+    let release = null;
+    function closePopup() { popup.hidden = true; if (release) { release(); release = null; } }
 
     btn.addEventListener('click', openPopup);
     document.getElementById('ban-popup-close').addEventListener('click', closePopup);
     document.getElementById('ban-popup-close-2').addEventListener('click', closePopup);
     popup.addEventListener('click', function (e) { if (e.target === popup) closePopup(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !popup.hidden) closePopup(); });
   })();
 
-  // 폼 제출 시 페이지 이동 없이 선박별 결과를 순차적으로 표시
-  const form = document.getElementById('status-form');
-  const overlay = document.getElementById('loading-overlay');
-  if(form && overlay){
-    form.addEventListener('submit', function(e){
-      e.preventDefault();
-      // 선택된 날짜를 year/month/day hidden 필드로 분해
-      const di = document.getElementById('date');
-      const val = di && di.value ? di.value : '';
-      if (val) {
-        const [yy, mm, dd] = val.split('-');
-        const yEl = document.getElementById('year');
-        const mEl = document.getElementById('month');
-        const dEl = document.getElementById('day');
-        if (yEl) yEl.value = yy;
-        if (mEl) mEl.value = mm;
-        if (dEl) dEl.value = dd;
-      }
-      // 라이브 조회는 71척에 2분 가까이 걸린다. 진행 중임을 반드시 보여준다.
-      // 캐시는 뒤에서 조용히 깔아두고, 사용자가 원하면 오버레이를 닫고
-      // 저장된 결과를 먼저 볼 수 있게 한다.
-      overlay.style.display = 'flex';
-      setLoadingMessage('데이터 조회 중...');
-      announce('조회를 시작했어요');
-      loadCachedResults().then(hadCache => {
-        const dismiss = document.getElementById('dismiss-overlay-btn');
-        if (dismiss) dismiss.style.display = hadCache ? '' : 'none';
-      });
-
-      isSearching = true;
-      updateSearchButton();
-      rememberSearchInUrl();
-      rememberLastPick();
-      loadStatusResults();
-    });
-  }
-
-  // ====== 결과 카드 렌더링 + 통계 카드 ======
-  const tbody = document.getElementById('results-body');
-  if (!tbody) return;
-
-  function compareStr(a, b) {
-    return (a || '').localeCompare((b || ''), 'ko');
-  }
-  function statusRank(s) {
-    if (s === 'open') return 0;
-    if (s === 'maintenance') return 1;
-    if (s === 'closed') return 2;
-    return 3;
-  }
-
-  // '2 · 지역 선택' 칩과 같은 업무 순서(status_service.py get_region_names의
-  // preferred_order와 동일 - 서버 쪽과 이중 관리지만, 이 목록은 실제로 거의
-  // 안 바뀐다). '지역별' 정렬이 예전엔 가나다순이라 칩 순서와 달라 보였다.
-  const REGION_ORDER = ['인천', '안산', '화성', '평택', '당진', '서산', '태안', '보령', '군산', '격포', '여수', '고흥'];
-  function regionRank(city) {
-    const i = REGION_ORDER.indexOf(city);
-    return i === -1 ? REGION_ORDER.length : i;
-  }
-
-  function sortRows(rows, key, dir) {
-    const asc = dir === 'asc' ? 1 : -1;
-    return rows.sort((r1, r2) => {
-      if (key === 'status') {
-        return (statusRank(r1.status_class) - statusRank(r2.status_class)) * asc;
-      }
-      if (key === 'city') {
-        const byRegion = (regionRank(r1.city) - regionRank(r2.city)) * asc;
-        return byRegion !== 0 ? byRegion : compareStr(r1.port, r2.port) * asc;
-      }
-      if (['port','registered_name','fish','ship_name'].includes(key)) {
-        return compareStr(r1[key], r2[key]) * asc;
-      }
-      return 0;
-    });
-  }
-
-  // 표시용 근사치: 실제 총 좌석수(정원)는 저장하지 않으므로 남은자리 수만으로
-  // 진행바 길이를 어림한다. 조회/알림 로직에는 전혀 영향을 주지 않는 순수 시각 효과다.
-  const SOON_THRESHOLD = 3;
-
-  // 카드 오른쪽 위 한 곳에만 쓰는 상태. 자리 수를 알면 숫자를 크게, 모르면 상태 이름을 적는다
-  // (예전엔 "예약마감"이 배지·자리 글자·막대에 세 번 나왔다).
-  function buildSeatStatus(r) {
-    const el = document.createElement('span');
-    const bucket = statusBucket(r);
-    if ((bucket === 'open' || bucket === 'soon') && r.available != null) {
-      el.className = 'seat-count seat-count-' + bucket;
-      const num = document.createElement('b');
-      num.textContent = r.available;
-      el.append('남은 자리 ', num, '석');
-      return el;
-    }
-    const info = statusBadge(r);
-    el.className = 'status-badge' + (info.cls ? ' ' + info.cls : '');
-    el.textContent = info.text;
-    return el;
-  }
-
-  function buildFleetStatus(group) {
-    const open = group.filter(r => r.status_class === 'open').length;
-    if (!open) return buildSeatStatus(bestOf(group));
-    const el = document.createElement('span');
-    el.className = 'seat-count seat-count-open';
-    const num = document.createElement('b');
-    num.textContent = open;
-    el.append(`${group.length}척 중 `, num, '척 가능');
-    return el;
-  }
-
-  // 선단 안 배별 행의 짧은 상태
-  function shortStatus(r) {
-    if (r.status_class === 'open') return r.available != null ? `${r.available}석` : '자리 있음';
-    if (r.status_class === 'unknown') return '확인 불가';
-    return statusBadge(r).text;
-  }
-  function statusBadge(r) {
-    if (r.status_class === 'open') return { cls: 'badge-available', text: '예약가능' };
-    if (r.status_class === 'closed') return { cls: 'badge-closed', text: '예약마감' };
-    if (r.status_class === 'maintenance') return { cls: 'badge-maintenance', text: '점검일' };
-    if (r.status_class === 'danger') return { cls: 'badge-danger', text: r.status_text || '알 수 없음' };
-    return { cls: 'badge-unknown', text: !r.status_text || r.status_text === '알 수 없음' ? '확인 불가' : r.status_text };
-  }
-
-  function setStatText(id, val) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  }
-
-  // 통계 카드가 세는 3버킷과 정확히 같은 분류 기준(updateStatsCards와 한
-  // 곳에서만 정의 - 필터링도 이 함수로 판정해야 카드에 적힌 숫자와 실제
-  // 필터링된 개수가 어긋나지 않는다).
-  function statusBucket(r) {
-    if (['closed', 'maintenance', 'danger'].includes(r.status_class)) return 'closed';
-    if (r.status_class !== 'open') return 'unknown';
-    if (r.available != null && r.available <= SOON_THRESHOLD) return 'soon';
-    return 'open';
-  }
-
-  // "05:30"/"17:00" -> "11.5시간". 자정을 넘기는 야간 운항 방어로 음수면
-  // +24시간. 시간이 없으면 null.
-  function shiptimeDurationText(row) {
-    if (!row.shiptime_from || !row.shiptime_to) return null;
-    const [fh, fm] = row.shiptime_from.split(':').map(Number);
-    const [th, tm] = row.shiptime_to.split(':').map(Number);
-    let mins = (th * 60 + tm) - (fh * 60 + fm);
-    if (mins <= 0) mins += 24 * 60;
-    const hours = mins / 60;
-    return Number.isInteger(hours) ? `${hours}시간` : `${hours.toFixed(1)}시간`;
-  }
-
-  // 운항시간 칩 - shiptime_from/to가 둘 다 있을 때만(선사가 등록한 경우,
-  // 약 70%) 만들어 돌려준다. 없으면 null - 호출부가 그냥 안 붙이면 된다.
-  function buildShiptimeChip(row) {
-    if (!row.shiptime_from || !row.shiptime_to) return null;
-    const durText = shiptimeDurationText(row);
-
-    const chip = document.createElement('span');
-    chip.className = 'shiptime-chip shiptime-chip-' + statusBucket(row);
-    chip.textContent = `🕑 ${row.shiptime_from}–${row.shiptime_to}`;
-    chip.title = `운항시간 ${row.shiptime_from} ~ ${row.shiptime_to} (약 ${durText})`;
-    return chip;
-  }
-
-  function updateStatsCards(rows) {
-    let openCount = 0, soonCount = 0, closedCount = 0, unknownCount = 0;
-    for (const r of rows) {
-      const bucket = statusBucket(r);
-      if (bucket === 'open') openCount++;
-      else if (bucket === 'soon') soonCount++;
-      else if (bucket === 'unknown') unknownCount++;
-      else closedCount++;
-    }
-    setStatText('stat-total', rows.length);
-    setStatText('stat-open', openCount);
-    setStatText('stat-soon', soonCount);
-    setStatText('stat-closed', closedCount);
-    // 상태를 읽지 못한 배는 마감이 아니다 - 자리가 있을 수도 있어 따로 센다. 없으면 칸도 없다.
-    setStatText('stat-unknown', unknownCount);
-    document.getElementById('stat-card-unknown').hidden = !unknownCount && statusFilter !== 'unknown';
-    document.getElementById('stats-filter-grid').classList.toggle('has-unknown', unknownCount > 0);
-  }
-
-  // 통계 카드 클릭 필터. null이면 전체 보기. renderRows()가 이 값에 따라
-  // 카드 그리기 직전에 flat rows를 걸러낸다(그룹핑 전 단계라, 선단 카드도
-  // 조건에 맞는 배만 남는다) - updateStatsCards는 항상 필터 전 전체 rows로
-  // 불러 숫자 자체는 필터 상태와 무관하게 "몇 척인지"를 계속 보여준다.
-  let statusFilter = null;
-
-  function applyStatusFilterUI() {
-    document.querySelectorAll('.stat-card-clickable').forEach(card => {
-      const f = card.dataset.filter || null;
-      card.classList.toggle('is-active', f === statusFilter);
-      card.setAttribute('aria-pressed', f === statusFilter ? 'true' : 'false');
-    });
-  }
-
-  document.getElementById('stats-filter-grid')?.addEventListener('click', (e) => {
-    const card = e.target.closest('.stat-card-clickable');
-    if (!card) return;
-    const f = card.dataset.filter || null;
-    statusFilter = (statusFilter === f) ? null : f;   // 같은 걸 다시 누르면 해제
-    renderRows(lastRenderedRows);
-  });
-
-  // 어종 필터 - 통계 카드(상태)와 별개 축. 복수 선택 가능하고(지역 선택 칩과
-  // 같은 방식) 선택한 어종 중 하나라도 걸리면 보여준다(OR). statusFilter와는
-  // AND로 같이 적용된다(renderRows 참고).
-  //
-  // 원문 어종 텍스트 실측(캐시 데이터 확인) 예: "주꾸미, 갑오징어",
-  // "쭈꾸미/갑오징어 출조", "쭈&갑", "쭈&;갑출조", "쭈갑 출조~" - "주꾸미"
-  // 표준 표기와 "쭈꾸미" 낚시업계 표기가 섞여 쓰이고, "쭈갑"은 주꾸미+갑오징어
-  // 줄임말인데 사이에 &, ; 같은 구분자가 끼기도 해서 단순 부분일치("쭈갑"이라는
-  // 문자열 그대로 포함)만으로는 "쭈&갑"류를 놓친다. 그래서 "쭈" 뒤 2글자
-  // 이내에 "갑"이 나오면 줄임말로 보고 주꾸미/갑오징어 둘 다에 매치시킨다.
-  function isJjugapAbbrev(text) { return /쭈.{0,2}갑/.test(text); }
-
-  const SPECIES_FILTERS = [
-    { key: 'cuttlefish', label: '갑오징어', test: t => t.includes('갑오징어') || isJjugapAbbrev(t) },
-    { key: 'octopus', label: '문어', test: t => t.includes('문어') },
-    { key: 'webfoot_octopus', label: '주꾸미', test: t => t.includes('주꾸미') || t.includes('쭈꾸미') || isJjugapAbbrev(t) },
-    { key: 'rockfish', label: '우럭', test: t => t.includes('우럭') },
-    { key: 'flounder', label: '광어', test: t => t.includes('광어') || t.includes('넙치') },
-    { key: 'seabass', label: '농어', test: t => t.includes('농어') },
-    { key: 'red_seabream', label: '참돔', test: t => t.includes('참돔') },
-    { key: 'white_croaker', label: '백조기', test: t => t.includes('백조기') || t.includes('보구치') },
-    { key: 'croaker', label: '민어', test: t => t.includes('민어') },
-  ];
-
-  let speciesFilter = new Set();   // 선택된 SPECIES_FILTERS.key들
-
-  // 조회가 끝난 뒤(실시간 완료 또는 저장된 값 로드)에는 결과 헤더의 척수가
-  // "전체 조회 대상"이 아니라 "지금 필터를 통과해 보이는 척수"를 보여줘야
-  // 한다(Claude Design v2의 resultMeta와 동일한 뜻) - 어종/상태 칩을 누를
-  // 때마다 renderRows()가 다시 그리므로, 그때마다 이 라벨을 이용해 척수만
-  // 다시 계산해 넣는다. 스트리밍 진행 중(resultsFinalLabel이 아직 빈 문자열)
-  // 에는 손대지 않는다 - "N/M척 조회 중" 진행 표시를 필터 때문에 지우면 안 된다.
-  let resultsFinalLabel = '';
-  let resultsFinalDate = '';
-
-  function matchesSpeciesFilter(r) {
-    if (!speciesFilter.size) return true;
-    const text = r.fish || '';
-    return SPECIES_FILTERS.some(s => speciesFilter.has(s.key) && s.test(text));
-  }
-
-  // 조회 결과 헤더(#results-meta)에 붙일 "· 주꾸미, 갑오징어 필터" 꼬리표.
-  function speciesFilterSuffix() {
-    if (!speciesFilter.size) return '';
-    const labels = SPECIES_FILTERS.filter(s => speciesFilter.has(s.key)).map(s => s.label);
-    return ' · ' + labels.join(', ') + ' 필터';
-  }
-
-  // "9월 11일" 형식 - 달력 팝오버의 fmtDateLabel(요일 포함)과 달리 결과
-  // 헤더에는 짧은 버전만 필요하다.
-  function fmtShortDateLabel(iso) {
-    if (!iso) return '';
-    const p = iso.split('-');
-    return Number(p[1]) + '월 ' + Number(p[2]) + '일';
-  }
-
-  // 통계 카드처럼 "지금 조회된 전체 배 기준" 개수를 칩에 보여준다(선택 여부와
-  // 무관 - 몇 척이나 걸리는지 미리 가늠할 수 있게). 0척인 어종은 눌러도 결과가
-  // 없을 게 뻔하니 옅게 비활성 표시만 하고 클릭은 막지 않는다(등록은 있는데
-  // 이번 조회 날짜엔 텍스트가 안 왔을 수도 있어 완전히 숨기지는 않는다).
-  function renderSpeciesChips(allRows) {
-    const box = document.getElementById('species-chip-list');
-    if (!box) return;
-    box.innerHTML = '';
-
-    // "전체" 칩 - 목업(v2)에 있는 명시적 해제 버튼. 지금까지는 아무 칩도
-    // 안 고르면 곧 전체였지만, 그 상태로 되돌리는 버튼이 화면에 없었다.
-    const allChip = document.createElement('button');
-    allChip.type = 'button';
-    allChip.className = 'species-chip' + (speciesFilter.size === 0 ? ' is-active' : '');
-    allChip.innerHTML = `전체 <span class="species-chip-count">${allRows.length}</span>`;
-    allChip.addEventListener('click', () => { speciesFilter.clear(); renderRows(lastRenderedRows); });
-    box.appendChild(allChip);
-
-    // 선택 가능한(척수>0) 어종이 먼저 오고 0척인 어종은 뒤로 - 예전엔 등록된
-    // 순서 그대로라 "문어 0"처럼 고를 수 없는 칩이 선택 가능한 칩들 사이에
-    // 어색하게 끼어 있었다(실측 피드백). 이미 선택된 칩은 척수와 무관하게
-    // 맨 앞에 둬서(날짜를 바꿔 0척이 되더라도) 계속 눈에 띄게 한다.
-    const ordered = SPECIES_FILTERS
-      .map(s => ({ s, count: allRows.filter(r => s.test(r.fish || '')).length, isActive: speciesFilter.has(s.key) }))
-      .sort((a, b) => rank(a) - rank(b));
-    function rank(x) { return x.isActive ? 0 : x.count > 0 ? 1 : 2; }
-
-    ordered.forEach(({ s, count, isActive }) => {
-      // 0척인 어종은 새로 선택할 수 없게 막는다(사용자 요청) - 다만 이미
-      // 선택돼 있던 게 날짜/조회 변경으로 0척이 된 경우엔 계속 눌러서 해제할
-      // 수 있어야 하므로 그 경우는 막지 않는다(안 그러면 끌 방법이 없어진다).
-      const isDisabled = count === 0 && !isActive;
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.disabled = isDisabled;
-      chip.className = 'species-chip' + (isActive ? ' is-active' : '') + (isDisabled ? ' is-disabled' : '');
-      chip.innerHTML = `${s.label} <span class="species-chip-count">${count}</span>`;
-      chip.addEventListener('click', () => {
-        if (speciesFilter.has(s.key)) speciesFilter.delete(s.key); else speciesFilter.add(s.key);
-        renderRows(lastRenderedRows);
-      });
-      box.appendChild(chip);
-    });
-  }
-
-  // 정렬된 평면 배열(배 1척 = 행 1개)을 등록된 배(선사) 단위로 묶는다. 선상24
-  // "레드헌터"처럼 한 URL이 여러 척(1호/2호/3호)을 같이 내놓는 배("선단")를
-  // 화면에서 카드 하나로 보여주기 위해서다 - sortRows() 는 그대로 두고, 정렬
-  // 결과에서 각 선사가 처음 등장하는 순서를 그대로 카드 순서로 쓴다(안정 그룹핑).
-  function groupByCompany(rows) {
-    const order = [];
-    const groups = new Map();
-    for (const r of rows) {
-      const k = r.registered_name || r.ship_name || '-';
-      if (!groups.has(k)) { groups.set(k, []); order.push(k); }
-      groups.get(k).push(r);
-    }
-    return order.map(k => groups.get(k));
-  }
-
-  // 그룹 안에서 대표로 보여줄 1행 - 상태가 가장 좋은(예약가능에 가까운) 배.
-  function bestOf(group) {
-    return group.reduce((best, r) =>
-      statusRank(r.status_class) < statusRank(best.status_class) ? r : best, group[0]);
-  }
-
-  // 알림(감시) 버튼. 단일 배 카드와 선단의 배별 행에서 같이 쓴다.
-  //   켤 수 있음 -> "알림 받기"   켜짐 -> "🔔 알림 켜짐"
-  //   이미 예약 가능 -> 버튼 대신 "바로 예약 가능" 글자
-  // 예전엔 앞의 둘이 아닌 배까지 같은 종 아이콘을 흐리게만 그려서, 눌러지지 않는 이유를
-  // 알 수 없었다. 버튼을 빼더라도 이유는 반드시 글자로 남긴다.
-  const BELL_OFF = '알림 받기', BELL_ON = '🔔 알림 켜짐';
-  function buildWatchToggle(r) {
-    if (!Watch.canWatch(r)) {
-      const why = document.createElement('span');
-      why.className = 'bell-none';
-      why.textContent = '바로 예약 가능';
-      return why;
-    }
-    const isOn = Watch.isWatched(r.registered_name, r.ship_name);
-    const row = document.createElement('label');
-    row.className = 'bell-toggle' + (isOn ? ' bell-on' : '');
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.className = 'watch-checkbox';
-    cb.dataset.boatName = r.registered_name || '';
-    cb.dataset.shipName = r.ship_name || '';
-    cb.checked = isOn;
-    cb.setAttribute('aria-label', `${r.ship_name || r.registered_name || ''} 빈자리 알림`);
-    cb.addEventListener('change', () => { syncWatchRowVisual(cb); Watch.toggle(cb); });
-    const label = document.createElement('span');
-    label.className = 'bell-toggle-label';
-    label.textContent = isOn ? BELL_ON : BELL_OFF;
-    row.append(cb, label);
-    return row;
-  }
-
-  function renderRows(rows) {
-    lastRenderedRows = rows;
-    updateStatsCards(rows);        // 항상 전체 rows 기준 - 필터와 무관하게 "몇 척인지"를 보여준다
-    applyStatusFilterUI();
-    renderSpeciesChips(rows);      // 마찬가지로 전체 rows 기준 개수 + 선택 상태 반영
-
-    const visible = rows
-      .filter(r => !statusFilter || statusBucket(r) === statusFilter)
-      .filter(matchesSpeciesFilter);
-
-    // 조회가 이미 끝난 뒤라면(resultsFinalLabel 참고) 필터를 누를 때마다
-    // 척수를 "지금 보이는 척수" 기준으로 다시 써준다 - 스트리밍 진행 중엔
-    // updateResultsTitle()이 이미 진행 상황("N/M척 조회 중")을 보여주고 있어
-    // 여기서 덮어쓰지 않는다.
-    if (resultsFinalLabel) {
-      const metaEl = document.getElementById('results-meta');
-      if (metaEl) {
-        metaEl.textContent = `${visible.length}척 · ${resultsFinalDate} 기준 ${resultsFinalLabel}${speciesFilterSuffix()}`;
-      }
-    }
-
-    if (!visible.length) {
-      const filtered = statusFilter || speciesFilter.size;
-      tbody.innerHTML = filtered
-        ? '<div class="empty-results">이 조건에 해당하는 배가 없습니다.<br>위 통계 카드나 어종 칩을 다시 눌러 필터를 해제할 수 있어요.</div>'
-        : '<div class="empty-results">조회 결과가 없습니다.<br>상단에서 지역과 날짜를 선택 후 조회하세요.</div>';
-      return;
-    }
-
-    const di2 = document.getElementById('date');
-    const formattedDate = (di2 && di2.value) ? di2.value : getCurrentDate();
-
-    const frag = document.createDocumentFragment();
-    for (const group of groupByCompany(visible)) {
-      const isFleet = group.length > 1;
-      const rep = bestOf(group);   // 대표 행 - 카드 상단 배지/진행바/링크에 쓴다
-
-      const card = document.createElement('article');
-      // 갈 수 없는 배는 한눈에 넘길 수 있게 낮은 카드로 접는다.
-      const closedCard = group.every(r => statusBucket(r) === 'closed');
-      card.className = 'result-card' + (closedCard ? ' is-closed' : '');
-
-      // 상단: 지역/항구/물때/(선단이면 척수). 상태는 이름 옆 한 곳에만 적는다
-      const meta = document.createElement('div');
-      meta.className = 'result-card-meta';
-      const region = document.createElement('span');
-      region.className = 'region-badge';
-      region.textContent = rep.city || '-';
-      meta.appendChild(region);
-      const port = document.createElement('span');
-      port.className = 'port-text';
-      port.textContent = rep.port || '-';
-      meta.appendChild(port);
-      // 음력 계산 물때(N물). KHOA API와 달리 날짜 제약 없이 항상 계산되지만,
-      // 등록 안 된 지역이면 서버가 null을 주므로 그럴 땐 조용히 생략한다.
-      if (rep.mulddae) {
-        const mulddae = document.createElement('span');
-        mulddae.className = 'mulddae-badge';
-        mulddae.textContent = rep.mulddae;
-        meta.appendChild(mulddae);
-      }
-      if (isFleet) {
-        const fleetBadge = document.createElement('span');
-        fleetBadge.className = 'fleet-badge';
-        fleetBadge.textContent = `선단 ${group.length}척`;
-        meta.appendChild(fleetBadge);
-      }
-      card.appendChild(meta);
-
-      // 어종은 배마다 달라 선단이면 아래 배별 행에 적는다. 단일 배는 지역 옆 같은 줄에
-      // 두어 카드를 한 줄 낮춘다(원문이 긴 안내문이면 알아서 다음 줄로 넘어간다).
-      if (!isFleet && rep.fish) {
-        const fish = document.createElement('span');
-        fish.className = 'fish-tag';
-        fish.textContent = rep.fish;
-        meta.appendChild(fish);
-      }
-
-      // 배(선사) 이름 + 상태
-      const head = document.createElement('div');
-      head.className = 'result-card-head';
-      const nameWrap = document.createElement('div');
-      nameWrap.className = 'result-name-wrap';
-      const name = document.createElement('h3');
-      name.className = 'result-ship-name';
-      name.textContent = isFleet ? (rep.registered_name || '-') : (rep.ship_name || rep.registered_name || '-');
-      nameWrap.appendChild(name);
-      // 단일 배 카드만 여기서 칩을 붙인다 - 선단은 대표 행 하나의 시간만
-      // 카드 헤더에 보이면 나머지 배 시간과 헷갈리므로, 배별 행(fleet-ship-row)
-      // 쪽에서 각자 보여준다(위 buildShiptimeChip(ship) 호출부).
-      if (!isFleet) {
-        const headHours = buildShiptimeChip(rep);
-        if (headHours) nameWrap.appendChild(headHours);
-      }
-      head.appendChild(nameWrap);
-      head.appendChild(isFleet ? buildFleetStatus(group) : buildSeatStatus(rep));
-      card.appendChild(head);
-
-      // 등록 시 입력한 비고 - 배(선사) 단위 정보라 대표 행 기준으로 카드에
-      // 한 번만 보여준다(선단이어도 척마다 다시 보여주지 않는다).
-      if (rep.note) {
-        const noteEl = document.createElement('p');
-        noteEl.className = 'result-card-note';
-        noteEl.textContent = rep.note;
-        noteEl.title = rep.note;   // 데스크톱 hover 시 전체 문구
-        card.appendChild(noteEl);
-        // 모바일은 hover가 없어 title 툴팁을 볼 방법이 없다("배 목록
-        // 화면에서는 어떻게 보냐" 피드백과 같은 문제) - 2줄 넘게 잘리는
-        // 카드에만 나중에(tbody에 실제로 붙은 뒤) "더보기" 버튼을 붙인다.
-        // 여기서는 우선 숨겨둔 버튼만 만들어 둔다(index.html의
-        // initializeShipNoteToggles와 같은 패턴).
-        const noteToggle = document.createElement('button');
-        noteToggle.type = 'button';
-        noteToggle.className = 'result-card-note-toggle';
-        noteToggle.textContent = '더보기';
-        noteToggle.hidden = true;
-        card.appendChild(noteToggle);
-      }
-
-      // 선단이면 선박별 행을 나열한다 - 배 이름 하나에 묶여도 각자 따로 확인하고
-      // 각자 따로 알림을 걸 수 있어야 한다(사용자 요청: "세부 배별 알림 체크").
-      if (isFleet) {
-        const list = document.createElement('div');
-        list.className = 'fleet-ship-list';
-        for (const ship of group) {
-          const shipRow = document.createElement('div');
-          shipRow.className = 'fleet-ship-row';
-
-          // 1열(grid의 minmax(0,1fr)) - 이름+시간 줄, 어종+운항시간길이 줄.
-          // 운항시간 칩이 추가되면서 한 줄에 이름·시간·어종·자리·알림이 전부
-          // 끼어 이름이 "힐...", "레드..."처럼 잘리는 문제가 있었다(실측
-          // 스크린샷 비교, Claude Design 목업 대조). 목업처럼 이름/어종을
-          // 두 줄로 나눠 자리 pill·알림 버튼과 경쟁하지 않게 한다.
-          const main = document.createElement('div');
-          main.className = 'fleet-ship-main';
-
-          const nameLine = document.createElement('div');
-          nameLine.className = 'fleet-ship-name-line';
-          const shipName = document.createElement('span');
-          shipName.className = 'fleet-ship-name';
-          shipName.textContent = ship.ship_name || '-';
-          shipName.title = ship.ship_name || '';
-          nameLine.appendChild(shipName);
-          const shipHours = buildShiptimeChip(ship);
-          if (shipHours) nameLine.appendChild(shipHours);
-          main.appendChild(nameLine);
-
-          // 선단 안 배들은 배마다 잡는 어종이 다르다(예: 레드헌터 선단 - 배별로
-          // 주꾸미/문어/갈치 등 제각각) - 대표 행 하나의 어종만 카드에 보이면
-          // 나머지 배들의 어종을 알 수 없다. 배 행마다 자기 어종을 따로 보여준다.
-          const durText = shiptimeDurationText(ship);
-          if (ship.fish || durText) {
-            const metaLine = document.createElement('div');
-            metaLine.className = 'fleet-ship-meta-line';
-            if (ship.fish) {
-              const shipFish = document.createElement('span');
-              shipFish.className = 'fleet-ship-fish';
-              shipFish.textContent = ship.fish;
-              shipFish.title = ship.fish;   // 말줄임표로 잘려도 길게 눌러/가리키면 전체 문구가 보이게
-              metaLine.appendChild(shipFish);
-            }
-            if (durText) {
-              const durSpan = document.createElement('span');
-              durSpan.className = 'fleet-ship-duration';
-              durSpan.textContent = (ship.fish ? '· ' : '') + durText;
-              metaLine.appendChild(durSpan);
-            }
-            main.appendChild(metaLine);
-          }
-          shipRow.appendChild(main);
-
-          const shipSeat = document.createElement('span');
-          shipSeat.className = 'fleet-ship-seat fleet-ship-seat-' + statusBucket(ship);
-          shipSeat.textContent = shortStatus(ship);
-          shipRow.appendChild(shipSeat);
-          const bell = buildWatchToggle(ship);
-          shipRow.appendChild(bell);
-          list.appendChild(shipRow);
-        }
-        card.appendChild(list);
-      }
-
-      // 할 수 있는 일을 한 줄에 모은다: 날씨/물때 · 알림 · 예약. 선단은 배마다 알림을
-      // 따로 걸어서 알림이 위 목록에 있고, 여기에는 날씨와 예약만 온다.
-      const actions = document.createElement('div');
-      actions.className = 'result-card-actions';
-      const popupBtn = document.createElement('button');
-      popupBtn.type = 'button';
-      popupBtn.className = 'btn-popup';
-      popupBtn.textContent = '날씨/물때';
-      popupBtn.setAttribute('data-city', rep.city || '');
-      popupBtn.setAttribute('data-port', rep.port || '');
-      popupBtn.setAttribute('data-date', formattedDate);
-      actions.appendChild(popupBtn);
-      if (!isFleet) actions.appendChild(buildWatchToggle(rep));
-      if (rep.url) {
-        const link = document.createElement('a');
-        link.href = rep.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.className = 'result-link';
-        link.textContent = statusBucket(rep) === 'unknown' ? '직접 확인 →' : '예약 →';
-        actions.appendChild(link);
-      }
-      card.appendChild(actions);
-
-      frag.appendChild(card);
-    }
-    tbody.innerHTML = '';
-    tbody.appendChild(frag);
-
-    // 비고 "더보기" - 실제로 tbody에 붙어 레이아웃이 계산된 뒤에만
-    // scrollHeight 측정이 정확하다(붙기 전 DocumentFragment 안에서는
-    // 항상 0으로 읽힌다).
-    //
-    // 실측 버그 2건 연속: (1) clientHeight, (2) line-height*2 계산 - 둘 다
-    // line-clamp가 "걸린 채로" 잰 값을 신뢰했는데, -webkit-box +
-    // -webkit-line-clamp 조합에서 scrollHeight/clientHeight가 브라우저·
-    // 버전마다 다르게 나와(시크릿 창에서도 짧은 placeholder 비고까지 전부
-    // "더보기"가 뜨는 게 재현됨) 두 방식 다 못 믿게 됐다. line-clamp를
-    // 아예 잠깐 꺼서 순수 block 레이아웃의 "진짜 자연 높이"를 재고(이 값은
-    // line-clamp 박스 모델과 무관해 브라우저 차이가 없다) 곧바로 되돌린다.
-    tbody.querySelectorAll('.result-card-note').forEach(note => {
-      const toggle = note.nextElementSibling;
-      if (!toggle || !toggle.classList.contains('result-card-note-toggle')) return;
-
-      const prevClamp = note.style.webkitLineClamp;
-      const prevDisplay = note.style.display;
-      note.style.webkitLineClamp = 'unset';
-      note.style.display = 'block';
-      const naturalHeight = note.scrollHeight;
-      note.style.webkitLineClamp = prevClamp;
-      note.style.display = prevDisplay;
-
-      const lineHeight = parseFloat(getComputedStyle(note).lineHeight) || 17;
-      const twoLineHeight = lineHeight * 2 + 1;
-      if (naturalHeight > twoLineHeight) {
-        toggle.hidden = false;
-        toggle.addEventListener('click', () => {
-          const expanded = note.classList.toggle('is-expanded');
-          toggle.textContent = expanded ? '접기' : '더보기';
-        });
-      }
-    });
-  }
-
-  // 주소에 날짜가 있으면 저장된 결과를 바로 보여준다. 예전엔 여기서 곧장 실시간 조회를
-  // 돌렸는데, 이제 조회할 때마다 주소에 조건이 남으므로 그대로 두면 새로고침 한 번에
-  // 전 척을 다시 긁게 된다(약 2분, 저사양 서버). 최신 값은 조회 버튼으로 받는다.
+  /* ================= 처음 열 때 ================= */
+  const lastPick = urlHasPick ? null : loadLastPick();
+  if (lastPick) { initialSelectedBoats = lastPick.boats; setRegions(lastPick.regions); }
+  else if (urlHasPick) updateBoatList();
+  else setRegions([]);                 // 처음 온 사람은 지도에서 고르는 것부터 한다
+  dropEmptyRegions();
+  setDate(dateInput.value || saturday(0));
   restoreSearchFromUrl();
-  // ====== 결과 카드 렌더링 끝 ======
 });
 
 // 날씨/물때 팝업 관련 함수들 (전역 스코프 - onclick 속성에서 호출된다)
-function getCurrentDate() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 function openWeatherPopup(city, port, date) {
   const popup = document.getElementById('weather-popup');
   const title = document.getElementById('popup-title');
@@ -3337,17 +1698,20 @@ function openWeatherPopup(city, port, date) {
     return;
   }
 
-  title.textContent = port + ' 날씨/물때 정보 (' + date + ')';
-  content.innerHTML = '<div class="popup-loading">로딩 중...</div>';
+  title.textContent = port + ' 날씨와 물때, ' + UI.dateLabel(date);
+  content.innerHTML = '<div class="popup-loading"><i class="spin"></i></div>';
   popup.style.display = 'block';
+  weatherRelease = aftOpenDialog(popup.querySelector('.popup-content'), { label: title.textContent, onClose: closeWeatherPopup, initialFocus: popup.querySelector('.popup-close') });
 
   // 바다타임 데이터 가져오기
   fetchWeatherData(city, port, date, content);
 }
 
+let weatherRelease = null;
 function closeWeatherPopup() {
   const popup = document.getElementById('weather-popup');
   if (popup) popup.style.display = 'none';
+  if (weatherRelease) { weatherRelease(); weatherRelease = null; }
 }
 
 async function fetchWeatherData(city, port, date, contentEl) {
@@ -3382,7 +1746,7 @@ async function fetchWeatherData(city, port, date, contentEl) {
 // 가져온다. 디자인은 Claude Design "선박 관리 v2" 프로젝트의 날씨·물때
 // 팝업을 그대로 옮겼다(카드 3종 + 시간대별 표 + 윈디) - 색상도 그 디자인이
 // 쓰는 값을 그대로 재사용해 위화감이 없게 한다.
-function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+const esc = UI.esc;
 function tideFlowStyle(pct) {
   if (pct >= 85) return { grade: '사리', badge: 'oklch(0.58 0.17 27)', bar: 'linear-gradient(90deg, oklch(0.76 0.13 45), oklch(0.72 0.17 27))', hint: '사리 전후 — 조류가 가장 세고 입질 시간대가 짧습니다' };
   if (pct >= 45) return { grade: '보통', badge: 'oklch(0.54 0.13 158)', bar: 'linear-gradient(90deg, oklch(0.82 0.11 178), oklch(0.76 0.14 155))', hint: '조류 보통 — 무난한 출조 조건' };
@@ -3597,25 +1961,6 @@ function renderTideWidget(data, contentEl) {
     '</div>';
   wireTideWindyTabs(contentEl);
 }
-
-// 팝업 버튼 클릭 이벤트 위임
-document.addEventListener('click', function(e) {
-  if (e.target.classList.contains('btn-popup')) {
-    e.preventDefault();
-    e.stopPropagation();
-    const city = e.target.getAttribute('data-city');
-    const port = e.target.getAttribute('data-port');
-    const date = e.target.getAttribute('data-date');
-    openWeatherPopup(city, port, date);
-  }
-});
-
-// ESC 키로 팝업 닫기
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') {
-    closeWeatherPopup();
-  }
-});
 
 // 팝업 배경 클릭으로 닫기
 document.addEventListener('DOMContentLoaded', function () {

@@ -1,173 +1,52 @@
 {% extends "base_design.html" %}
+{% block theme_color %}#cfe6fa{% endblock %}
 {% block content %}
-<div class="app-shell">
+<div class="app-shell ui home" id="home">
+  {% include '_site_header.html' %}
 
-  <!-- 상단 스티키 헤더 -->
-  <header class="app-header">
-    <div class="app-header-inner">
-      <a href="{{ url_for('views.index') }}" class="brand">
-        <div class="brand-logo">🛥️</div>
-        <div class="brand-text">
-          <div class="brand-title">AFT 배 자리 있냐?</div>
-          <div class="brand-sub">원하는 배 자리, 빠르게 확인</div>
-        </div>
-      </a>
-      <div class="header-spacer"></div>
-      <div class="aux-links">
-        {% include '_admin_link.html' %}
-      </div>
-      {% with nav_kind = 'top' %}{% include '_site_nav.html' %}{% endwith %}
+  <main class="home-main">
+    <div class="home-side">
+      <label class="find"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+        <input type="search" id="searchInput" placeholder="배 이름, 항구, 지역 검색" aria-label="배 찾기" autocomplete="off"></label>
+      <div id="coast" class="coast"></div>
     </div>
-  </header>
 
-  <main class="app-main">
-    <section>
-      <div class="page-title-row">
-        <div>
-          <h1 class="page-title">등록된 배 목록</h1>
-          <!-- 클릭되지 않는 숫자 3개라 카드 대신 한 줄로 적는다 - 카드였을 때는 첫 화면에
-               배가 한 척도 온전히 보이지 않았다. -->
-          <p class="page-subtitle">등록 {{ boats|length }}척 · 지역 {{ boats|map(attribute='city')|unique|list|length }}곳 · 항구 {{ boats|map(attribute='port')|unique|list|length }}곳</p>
-        </div>
-        <div class="more-menu">
-          <button type="button" id="more-btn" class="btn-ghost-sm" aria-expanded="false" aria-controls="more-panel">더보기</button>
-          <div id="more-panel" class="more-panel" hidden>
-          <a href="{{ url_for('views.download_excel') }}" class="more-item">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7,10 12,15 17,10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            엑셀 다운로드
-          </a>
-          <button type="button" id="upload-btn" class="more-item">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17,8 12,3 7,8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-            엑셀 업로드
-          </button>
-          </div>
-          <input type="file" id="excel-upload-input" style="display:none;" accept=".xlsx" name="excel_file">
-        </div>
+    <section class="panel">
+      <div class="ph">
+        <h1 class="h1">등록된 배 <em id="boatCount">{{ boats|length }}</em></h1>
+        <button type="button" class="ib more" id="more-btn" aria-label="더보기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></button>
+        <button type="button" class="add open-register-modal"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>배 등록</button>
       </div>
-
-      <!-- 검색 + 필터 -->
-      <div class="filter-card">
-        <div class="search-row">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="M21 21L16.65 16.65"/>
-          </svg>
-          <input type="text" id="searchInput" placeholder="배 이름 · 항구 · 지역 검색" class="search-input">
+      <div id="portChips" class="chips ports" role="group" aria-label="항구로 좁히기" hidden></div>
+      <div id="shipTableBody">
+        {# 스크립트가 뜨기 전에도 목록이 보이게 서버가 같은 모양으로 먼저 그려 둔다(renderBoats 와 같은 마크업). #}
+        {% for region in region_names %}{% set mine = boats|selectattr('city', 'equalto', region)|list %}{% if mine %}
+        <div class="g"><b>{{ region }}</b><small>{{ mine|length }}척</small><a href="{{ url_for('views.status', regions=region) }}">예약현황</a></div>
+        <div class="two">
+          {% for b in mine %}<button type="button" class="b" data-boat="{{ b.id }}" title="{{ b.registered_date }} 등록"><span>{{ b.name }}</span><small>{{ b.port }}</small></button>
+          {% endfor %}
         </div>
-
-        <div id="regionChips" class="region-chips"></div>
-        <select id="regionFilter" class="visually-hidden" aria-hidden="true" tabindex="-1"></select>
-
-        <div class="filter-row">
-          <select id="portFilter" aria-label="항구" data-dd-empty>
-            <option value="">전체 항구</option>
-          </select>
-          <button type="button" class="btn-reset" onclick="resetFilters()">초기화</button>
-          <div class="filter-row-spacer"></div>
-          <div class="view-toggle">
-            <button type="button" id="view-list-btn" class="view-toggle-btn active">목록보기</button>
-            <button type="button" id="view-map-btn" class="view-toggle-btn">지도보기</button>
-          </div>
-        </div>
+        {% endif %}{% endfor %}
+        {% if not boats %}<div class="empty"><b>아직 등록된 배가 없어요</b>자주 타는 배를 등록하면 자리를 한 번에 확인할 수 있어요</div>{% endif %}
       </div>
-
-      <form id="delete-form" method="post" action="{{ url_for('views.delete_boats') }}">
-        <!-- 목록 탭 -->
-        <div id="listTab" class="tab-content">
-          <div class="list-toolbar">
-            <label class="select-all-pill">
-              <input type="checkbox" id="select-all">
-              <span>전체 선택</span>
-            </label>
-            <div id="selectedLabel" class="selected-hint">체크해서 수정 · 삭제할 수 있어요</div>
-            <div class="list-toolbar-spacer"></div>
-            <!-- 정렬 - 서버가 이미 최신등록순으로 내려주므로(views.index, "사용자
-                 요청") 그 순서를 기본값 그대로 쓰고, 이름순은 클라이언트에서만
-                 다시 정렬한다(재조회 없음) - 예약현황 화면의 정렬 토글과 같은
-                 방식(sort-toggle/sort-toggle-btn 클래스 재사용). 이미 활성인
-                 버튼을 다시 누르면 방향이 뒤집힌다(최신↔오래된, 가나다↔하파타) -
-                 텍스트/화살표는 renderSortToggleUI()가 매번 다시 그린다. -->
-            <div id="ship-sort-toggle" class="sort-toggle" role="group" aria-label="정렬 기준">
-              <button type="button" class="sort-toggle-btn is-active" data-sort-key="recent">최신등록순</button>
-              <button type="button" class="sort-toggle-btn" data-sort-key="name">이름순</button>
-            </div>
-          </div>
-
-          <div id="shipTableBody" class="ship-grid">
-            {% for b in boats %}
-            <article class="ship-row ship-card" data-region="{{ b.city }}" data-port="{{ b.port }}" data-name="{{ b.name }}" data-url="{{ b.url }}" data-note="{{ b.note if b.note else '' }}">
-              <div class="ship-card-inner">
-                <label class="ship-check">
-                  <input type="checkbox" name="delete_ids" value="{{ b.id }}" class="row-check">
-                  <span class="check-mark">✓</span>
-                </label>
-                <div class="ship-card-body">
-                  <div class="ship-card-meta">
-                    <span class="region-badge">{{ b.city }}</span>
-                    <span class="port-text">{{ b.port }}</span>
-                    <span class="ship-no">#{{ loop.index }}</span>
-                    <span class="ship-registered-date">{{ b.registered_date }} 등록</span>
-                  </div>
-                  <h3 class="ship-name">{{ b.name }}</h3>
-                  <p class="ship-note">{{ b.note if b.note else '등록된 비고 없음' }}</p>
-                  <button type="button" class="ship-note-toggle" hidden>더보기</button>
-                  <div class="ship-card-actions">
-                    <a href="{{ b.url }}" target="_blank" class="ship-link">예약 페이지 →</a>
-                    <button type="button" class="ship-edit-btn">수정</button>
-                  </div>
-                </div>
-              </div>
-            </article>
-            {% else %}
-            <div class="empty-state">
-              <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
-              </svg>
-              <p>등록된 배가 없습니다</p>
-              <button type="button" class="btn-primary-sm open-register-modal">첫 번째 배 등록하기</button>
-            </div>
-            {% endfor %}
-          </div>
-        </div>
-
-        <!-- 지도 탭 -->
-        <div id="mapTab" class="tab-content hidden">
-          <div class="map-card">
-            <div id="map" class="map-view"></div>
-          </div>
-        </div>
-      </form>
     </section>
   </main>
 
-  <!-- 플로팅 선택 액션바 -->
-  <div id="selection-bar" class="selection-bar" hidden>
-    <span id="selection-count-label" class="selection-count">0척 선택</span>
-    <button type="button" id="edit-selected" class="selection-btn">수정</button>
-    <button type="button" id="delete-selected" class="selection-btn selection-btn-danger">삭제</button>
-    <button type="button" id="clear-selection" class="selection-btn selection-btn-close" aria-label="선택 닫기">×</button>
+  <!-- 여러 척을 골라 지울 때만 뜬다(더보기 > 여러 척 골라 지우기) -->
+  <div id="selection-bar" class="pickbar" hidden>
+    <button type="button" id="clear-selection" class="sec">취소</button>
+    <button type="button" id="delete-selected" class="pri danger" disabled>지울 배를 골라주세요</button>
   </div>
+  <form id="delete-form" method="post" action="{{ url_for('views.delete_boats') }}" hidden></form>
+  <input type="file" id="excel-upload-input" accept=".xlsx" name="excel_file" hidden>
 
-  <!-- 새 배 등록 플로팅 버튼 -->
-  <button type="button" id="fab-register" class="fab-register open-register-modal">＋ 새 배 등록</button>
-
-  <!-- 하단 탭바 -->
   {% with nav_kind = 'bottom' %}{% include '_site_nav.html' %}{% endwith %}
 
   <!-- 등록/수정 모달 -->
   <div id="register-modal" class="modal-overlay" aria-hidden="true">
     <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="register-title">
       <div class="modal-header">
-        <h2 class="modal-title" id="register-title">선박 정보 등록</h2>
+        <h2 class="modal-title" id="register-title">배 등록</h2>
         <button id="register-close" class="modal-close" aria-label="닫기">×</button>
       </div>
       <form id="register-form" method="post" action="{{ url_for('views.register') }}">
@@ -183,11 +62,11 @@
             <select id="register-port" name="port"></select>
           </div>
           <label class="modal-field">
-            <span class="modal-field-label">선박명 <span class="required">*</span></span>
+            <span class="modal-field-label">배 이름 <span class="required">*</span></span>
             <input id="register-name" name="name" type="text" placeholder="예: 블루미르호" required>
           </label>
           <label class="modal-field">
-            <span class="modal-field-label">예약 URL <span class="required">*</span></span>
+            <span class="modal-field-label">예약 사이트 주소 <span class="required">*</span></span>
             <input id="register-url" name="url" type="url" placeholder="https://example.com/ship/schedule_fleet" required>
           </label>
         </div>
@@ -210,7 +89,7 @@
           </label>
         </div>
         <label class="modal-field modal-field-note">
-          <span class="modal-field-label">비고</span>
+          <span class="modal-field-label">메모</span>
           <textarea id="register-note" name="note" placeholder="선장 스타일, 추천 어종 등"></textarea>
         </label>
         <div class="modal-actions">
@@ -232,329 +111,62 @@
     </div>
   </div>
 </div>
-
+{% include '_ui_kit.html' %}
 {% include '_dropdown.html' %}
+
 <style>
-:root {
-  --ink: oklch(0.24 0.02 255);
-  --ink-soft: oklch(0.45 0.02 255);
-  --ink-softer: oklch(0.5 0.016 255);
-  --line: oklch(0.92 0.008 250);
-  --line-soft: oklch(0.94 0.006 250);
-  --bg-soft: oklch(0.965 0.006 250);
-  --accent: oklch(0.55 0.14 245);
-  --accent-2: oklch(0.46 0.13 225);
-}
-
-.app-shell {
-  min-height: 100vh;
-  padding-bottom: 96px;
-  background:
-    radial-gradient(1200px 600px at 50% -280px, oklch(0.93 0.04 245), transparent 70%),
-    oklch(0.975 0.006 250);
-}
-
-.icon { width: 15px; height: 15px; stroke-width: 2; }
-
-/* 헤더 */
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  backdrop-filter: blur(18px);
-  background: oklch(0.99 0.004 250 / 0.82);
-  border-bottom: 1px solid var(--line);
-}
-.app-header-inner {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 12px clamp(14px, 3vw, 28px);
-  display: flex;
-  align-items: center;
-  gap: 10px 14px;
-  flex-wrap: wrap;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-  flex: 1 1 170px;
-}
-.brand-logo {
-  width: 38px; height: 38px; border-radius: 13px; flex: none;
-  background: linear-gradient(145deg, oklch(0.58 0.15 245), oklch(0.5 0.13 215));
-  display: grid; place-items: center; color: #fff; font-size: 19px; line-height: 1;
-  box-shadow: 0 6px 16px oklch(0.55 0.14 245 / 0.35);
-}
-.brand-text { min-width: 0; }
-.brand-title { font-size: 15px; font-weight: 750; letter-spacing: -0.4px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.header-spacer { flex: 1 1 0; min-width: 0; }
-.aux-links { display: flex; align-items: center; gap: 6px; flex: none; }
-.aux-links a {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
-  border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap;
-  background: oklch(0.95 0.03 245); color: oklch(0.4 0.13 245); transition: all 0.15s;
-}
-.aux-links a:hover { background: oklch(0.91 0.05 245); color: oklch(0.34 0.14 245); }
-.header-nav {
-  display: flex; gap: 4px; padding: 4px; background: oklch(0.94 0.008 250); border-radius: 13px; flex: none;
-}
-.header-nav-btn {
-  height: 34px; padding: 0 15px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700;
-  white-space: nowrap; display: flex; align-items: center; color: var(--ink-soft); background: transparent;
-}
-.header-nav-btn.active { background: #fff; color: oklch(0.3 0.02 255); box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.14); }
-.header-nav-btn:hover { color: var(--accent); }
-/* 등록된 알림(감시) 개수 배지 - 나머지 글자보다 눈에 띄게 색을 다르게 준다 */
-.nav-watch-badge { margin-left: 3px; font-weight: 800; color: oklch(0.62 0.19 25); }
-/* 배지 값이 오기 전(서비스워커 준비 + 구독 조회 + API 호출, 비동기)엔 아무
-   표시가 없다가 갑자기 숫자가 튀어나와 "로딩 중인지 안 느껴진다"는 피드백을
-   받았다 - 첫 시도(5px 반투명 점)는 너무 작고 흐려서 "거의 안 보인다"는
-   피드백을 다시 받았다. watches.html의 .mini-spinner/.btn-inline-spinner와
-   같은 확실히 눈에 띄는 회전 스피너로 바꾼다. */
-.nav-watch-badge.is-loading {
-  display: inline-block; width: 11px; height: 11px; margin-left: 6px; vertical-align: -1px;
-  border: 2px solid oklch(0.85 0.01 250); border-top-color: oklch(0.62 0.19 25);
-  border-radius: 50%; animation: navWatchSpin 0.7s linear infinite;
-}
-@keyframes navWatchSpin { to { transform: rotate(360deg); } }
-
-/* 메인 */
-.app-main { max-width: 1180px; margin: 0 auto; padding: clamp(16px, 3vw, 30px) clamp(14px, 3vw, 28px) 40px; }
-
-.page-title-row { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.page-title { margin: 0; font-size: clamp(22px, 4.4vw, 30px); font-weight: 800; letter-spacing: -1.1px; color: var(--ink); }
-.page-subtitle { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-soft); }
-.more-menu { position: relative; flex: none; }
-.more-panel {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 172px; padding: 6px;
-  background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 34px oklch(0.35 0.03 255 / 0.18);
-}
-.more-panel[hidden] { display: none; }
-.more-item {
-  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px;
-  background: transparent; font-size: 13.5px; font-weight: 650; color: var(--ink); cursor: pointer; white-space: nowrap;
-}
-.more-item:hover { background: var(--bg-soft); }
-.more-item:disabled { opacity: 0.6; cursor: not-allowed; }
-.btn-ghost-sm {
-  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 11px;
-  border: 1px solid var(--line); background: #fff; font-size: 13px; font-weight: 650; color: oklch(0.4 0.02 255);
-  cursor: pointer; white-space: nowrap; flex: none;
-}
-.btn-ghost-sm:hover { border-color: oklch(0.78 0.02 250); }
-.btn-ghost-sm:disabled { opacity: 0.6; cursor: not-allowed; }
-
-/* 검색/필터 카드 */
-.filter-card {
-  background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 14px; margin-bottom: 14px;
-  box-shadow: 0 2px 10px oklch(0.5 0.02 250 / 0.04);
-}
-.search-row {
-  display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 14px;
-  background: var(--bg-soft); border: 1px solid transparent;
-}
-.search-row:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.search-icon { width: 15px; height: 15px; color: oklch(0.6 0.02 255); stroke-width: 2; flex: none; }
-.search-input { flex: 1; border: none; background: transparent; outline: none; font-size: 15px; font-weight: 550; color: inherit; min-width: 0; }
-
-.region-chips { display: flex; gap: 7px; overflow-x: auto; padding: 12px 4px 6px; scrollbar-width: none; }
-.region-chips::-webkit-scrollbar { display: none; }
-.region-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 999px;
-  border: 1px solid var(--line); background: #fff; color: oklch(0.42 0.02 255); font-size: 12.5px; font-weight: 650;
-  cursor: pointer; white-space: nowrap; flex: none; position: relative;
-}
-/* 보이는 크기는 그대로 두고 손가락이 닿는 높이만 44px 로 넓힌다. */
-.region-chip::before { content: ''; position: absolute; inset: -5px 0; }
-.region-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.region-chip.active { border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
-.region-chip .chip-count {
-  font-size: 11px; font-weight: 700; background: oklch(0.95 0.008 250); color: oklch(0.5 0.015 255); padding: 1px 7px; border-radius: 99px;
-}
-.region-chip.active .chip-count { background: oklch(1 0 0 / 0.22); color: #fff; font-weight: 750; }
-.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-.filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 10px; border-top: 1px solid var(--line-soft); margin-top: 8px; }
-/* 필터 줄의 항구 드롭다운은 옆 "초기화" 버튼과 높이를 맞춘다. */
-.filter-row .dd-wrap { width: 170px; }
-.filter-row .dd-btn { height: 38px; padding: 0 12px; border-radius: 11px; font-size: 13.5px; font-weight: 600; }
-.modal-field .dd-btn { height: 48px; font-size: 15px; font-weight: 600; }
-.modal-field .dd-list { max-height: 240px; }
-.btn-reset {
-  height: 38px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: #fff;
-  font-size: 13px; font-weight: 650; color: oklch(0.5 0.02 255); cursor: pointer;
-}
-.btn-reset:hover { border-color: oklch(0.78 0.02 250); }
-.filter-row-spacer { flex: 1; }
-.view-toggle { display: flex; gap: 3px; padding: 3px; background: oklch(0.94 0.008 250); border-radius: 11px; }
-.view-toggle-btn {
-  height: 32px; padding: 0 14px; border-radius: 9px; border: none; font-size: 12.5px; font-weight: 700; cursor: pointer;
-  white-space: nowrap; background: transparent; color: oklch(0.5 0.015 255); transition: all 0.15s;
-}
-.view-toggle-btn.active { background: #fff; color: oklch(0.3 0.02 255); box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.14); }
-
-/* 목록 툴바 */
-.list-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.select-all-pill {
-  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px;
-  border: 1px solid var(--line); background: #fff; font-size: 12.5px; font-weight: 650; color: oklch(0.45 0.02 255);
-  cursor: pointer;
-}
-.select-all-pill input { width: 15px; height: 15px; cursor: pointer; }
-.selected-hint { font-size: 12.5px; color: var(--ink-soft); font-weight: 600; }
-.list-toolbar-spacer { flex: 1; }
-
-/* 정렬 세그먼트 버튼 - 예약현황 화면과 같은 시각 언어 */
-.sort-toggle { display: flex; gap: 4px; padding: 4px; background: oklch(0.94 0.008 250); border-radius: 13px; flex: none; }
-.sort-toggle-btn {
-  height: 32px; padding: 0 14px; border-radius: 10px; border: none; font-size: 12.5px; font-weight: 700;
-  white-space: nowrap; color: var(--ink-soft); background: transparent; cursor: pointer;
-}
-.sort-toggle-btn.is-active { background: #fff; color: oklch(0.3 0.02 255); box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.14); }
-.sort-toggle-btn:hover { color: var(--accent); }
-
-/* 카드 그리드 */
-.ship-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 11px; }
-.ship-card {
-  background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 15px 16px;
-  box-shadow: 0 2px 10px oklch(0.5 0.02 250 / 0.04); transition: all 0.16s;
-}
-.ship-card:has(.row-check:checked) {
-  border-color: oklch(0.62 0.13 245);
-  box-shadow: 0 6px 18px oklch(0.55 0.14 245 / 0.16);
-}
-.ship-card-inner { display: flex; align-items: flex-start; gap: 11px; }
-.ship-check { position: relative; flex: none; width: 22px; height: 22px; margin-top: 2px; cursor: pointer; }
-.ship-check input { position: absolute; inset: -11px; opacity: 0; width: 44px; height: 44px; margin: 0; cursor: pointer; }
-.ship-check input:focus-visible + .check-mark { outline: 2px solid var(--accent); outline-offset: 2px; }
-.check-mark {
-  position: absolute; inset: 0; border-radius: 7px; border: 1.5px solid oklch(0.86 0.01 250); background: #fff;
-  color: transparent; font-size: 12px; line-height: 1; display: grid; place-items: center; pointer-events: none;
-}
-.ship-check input:checked + .check-mark { border-color: var(--accent); background: var(--accent); color: #fff; }
-.ship-card-body { flex: 1; min-width: 0; }
-.ship-card-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 5px; }
-.region-badge {
-  font-size: 10.5px; font-weight: 750; letter-spacing: 0.2px; color: oklch(0.48 0.12 245);
-  background: oklch(0.94 0.03 245); padding: 3px 8px; border-radius: 7px;
-}
-.port-text { font-size: 11.5px; font-weight: 620; color: var(--ink-soft); }
-.ship-no { margin-left: auto; font-size: 10.5px; font-weight: 650; color: var(--ink-softer); }
-.ship-registered-date { font-size: 10.5px; font-weight: 600; color: var(--ink-softer); white-space: nowrap; }
-.ship-name { margin: 0 0 6px; font-size: 17px; font-weight: 760; letter-spacing: -0.5px; line-height: 1.25; color: var(--ink); }
-.ship-note {
-  margin: 0 0 4px; font-size: 12.5px; line-height: 1.5; color: var(--ink-soft);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.ship-note.is-expanded { -webkit-line-clamp: unset; overflow: visible; }
-/* 비고가 2줄을 넘길 때만 보이는 펼치기 - 모바일은 hover가 없어 title
-   툴팁을 못 쓴다("모바일에서는 어떻게 봐야되니 볼 수가 없어" 피드백).
-   탭으로 펼치고 접을 수 있게 별도 버튼을 둔다. */
-.ship-note-toggle {
-  display: block; margin: 0 0 10px; padding: 0; border: none; background: none;
-  font-size: 11.5px; font-weight: 700; color: oklch(0.5 0.13 245); cursor: pointer;
-}
-/* 진짜 원인: 위 display:block이 클래스 선택자라 브라우저 기본 [hidden]{display:none}
-   규칙(동일 우선순위인데 author 스타일이 user-agent 스타일을 항상 이긴다)을
-   덮어써서, toggle.hidden을 true로 정확히 계산해도 화면엔 항상 보였다
-   (실측 콘솔 로그로 확인 - "더보기 보임: false"인데도 화면엔 나옴).
-   [hidden] 쪽을 클래스+속성 결합으로 더 높은 우선순위로 명시해 되살린다. */
-.ship-note-toggle[hidden] { display: none; }
-.ship-note-toggle:hover { text-decoration: underline; }
-.ship-card-actions { display: flex; gap: 7px; }
-.ship-link {
-  display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 9px;
-  background: oklch(0.96 0.012 245); font-size: 12px; font-weight: 700; color: oklch(0.45 0.13 245);
-}
-.ship-link:hover { background: oklch(0.92 0.03 245); }
-.ship-edit-btn {
-  height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: #fff;
-  font-size: 12px; font-weight: 650; color: oklch(0.5 0.02 255); cursor: pointer;
-}
-.ship-edit-btn:hover { border-color: oklch(0.78 0.02 250); }
-
-/* 빈 상태 */
-.empty-state {
-  grid-column: 1 / -1; text-align: center; padding: 64px 20px; background: #fff;
-  border: 1px dashed oklch(0.88 0.01 250); border-radius: 20px;
-}
-.empty-icon { width: 44px; height: 44px; margin: 0 auto 14px; color: oklch(0.78 0.01 250); }
-.empty-state p { margin: 0 0 16px; font-size: 15px; font-weight: 700; color: var(--ink); }
-.btn-primary-sm {
-  height: 42px; padding: 0 20px; border-radius: 13px; border: none; cursor: pointer;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225)); color: #fff;
-  font-size: 13.5px; font-weight: 730;
-}
-
-/* 지도 탭 */
-.map-card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 14px; box-shadow: 0 2px 10px oklch(0.5 0.02 250 / 0.04); margin-bottom: 84px; }
-.map-view { width: 100%; height: 520px; border-radius: 14px; overflow: hidden; }
-/* L.divIcon({className:'port-count-marker'})를 주면 Leaflet 이 기본 클래스인
-   leaflet-div-icon 을 아예 갈아 끼운다(추가가 아니라 대체) - 그래서 이전에
-   ".port-count-marker.leaflet-div-icon" 로 묶었던 셀렉터는 두 클래스가 동시에
-   존재한 적이 없어 한 번도 매치되지 않았고, 배지에 아무 스타일도 안 먹혀
-   숫자만 덩그러니 보였다. leaflet-marker-icon 은 Leaflet 이 항상 붙이는
-   클래스라 이것과 묶어야 확실히, 그리고 순서와 무관하게 이긴다. */
-.port-count-marker.leaflet-marker-icon {
-  width: 30px; height: 30px; border-radius: 50%;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
-  border: 2px solid #fff; box-shadow: 0 2px 8px oklch(0.4 0.14 245 / 0.4);
-  display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 13px; font-weight: 800;
-}
-/* 항구 이름 라벨(bindTooltip permanent) - divIcon과 달리 leaflet-tooltip 클래스가
-   그대로 남아있지만, 혹시 모를 순서 문제에 안전하게 같이 묶는다(위 배지와
-   같은 이유). 기본 화살표 꼬리는 지우고 흰 알약 배경만 남긴다. */
-.port-name-label.leaflet-tooltip {
-  background: #fff; border: 1px solid oklch(0.88 0.01 250); border-radius: 999px;
-  padding: 2px 8px; font-size: 11px; font-weight: 700; color: oklch(0.3 0.02 255);
-  box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.18); white-space: nowrap;
-}
+/* 지도: 휴대폰은 화면 위쪽을 가득 채우고 목록이 그 위로 겹쳐 올라온다. 넓은 화면은 왼쪽에 붙어 있다. */
+.home-side { display: contents; }
+.find { position: sticky; z-index: 5; display: flex; align-items: center; gap: 10px; height: 52px; margin: 0 16px -52px; top: calc(env(safe-area-inset-top, 0px) + 14px); border-radius: 16px; padding: 0 16px; background: #fff; box-shadow: 0 4px 18px #1d44662e; color: var(--sub); }
+.find:focus-within { outline: 2px solid var(--ac); }
+.find input { flex: 1; min-width: 0; height: 48px; border: 0; outline: 0 !important; background: none; font-size: 16px; color: var(--ink); -webkit-appearance: none; }
+.find input::placeholder { color: #697586; opacity: 1; }
+.coast { min-height: 40px; background: var(--sea); }
+.panel { position: relative; z-index: 1; background: #fff; border-radius: 26px 26px 0 0; margin-top: -26px; padding: 24px 16px 28px; min-height: 60vh; }
+.ph { display: flex; align-items: center; gap: 4px; padding: 0 4px; } .ph .h1 { flex: 1; }
+.ph .more { color: var(--sub); }
+.add { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 15px 0 11px; border-radius: 14px; background: var(--ac-soft); color: var(--ac-deep); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.add svg.i { width: 20px; height: 20px; stroke-width: 2.2; }
+.ports { margin: 16px -16px 0; padding: 0 16px; }
+.g { display: flex; align-items: center; margin: 22px 4px 6px; min-height: 44px; } .g b { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.g small { font-size: 15px; color: var(--sub); margin-left: 6px; flex: 1; }
+.g a { min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 500; color: var(--sub); } .g svg.i { width: 18px; height: 18px; }
+.g a:hover { color: var(--ink); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .two.first { margin-top: 18px; }
+.b { position: relative; min-height: 68px; padding: 11px 14px !important; border-radius: 16px; background: var(--soft) !important; font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: -.01em; }
+.b span:not(.tick), .b small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b small { font-weight: 400; font-size: 14px; color: var(--sub); letter-spacing: 0; }
+.b .tick { position: absolute; right: 10px; top: 10px; width: 24px; height: 24px; background: #fff; box-shadow: inset 0 0 0 1.5px #c9d2dd; color: transparent; }
+.picking .b { padding-right: 42px !important; }
+.b[aria-pressed=true] { background: var(--ac-soft) !important; } .b[aria-pressed=true] .tick { background: var(--ac); box-shadow: none; color: #fff; }
+.pickbar { position: fixed; z-index: 45; left: 0; right: 0; bottom: var(--aft-bottom-bar); display: flex; gap: 8px; padding: 10px 16px 12px; background: #fff; border-top: 1px solid var(--line); }
+.pickbar .sec { min-height: 56px; padding: 0 22px; } .picking .panel { padding-bottom: 110px; }
+.opt { display: flex; align-items: center; width: 100%; min-height: 54px; padding: 0 4px; font-size: 16px; font-weight: 500; color: var(--ink); } .opt:hover { color: var(--ink); }
+.opt.red { color: var(--hot-deep); }
+.seg { margin: 0 4px 14px; } .seg p { margin: 0 0 8px; font-size: 15px; color: var(--sub); }
+.port-map { height: min(66vh, 620px); border-radius: 18px; overflow: hidden; background: var(--sea); display: grid; place-items: center; }
+/* L.divIcon({className}) 은 기본 클래스를 갈아 끼우므로 leaflet-marker-icon 과 묶어야 확실히 이긴다. */
+.port-count-marker.leaflet-marker-icon { border-radius: 50%; background: var(--ac); border: 2px solid #fff; box-shadow: 0 2px 8px #1d446640; display: grid; place-items: center; color: #fff; font: 700 13px Pretendard, sans-serif; }
+.port-name-label.leaflet-tooltip { background: #fff; border: 0; border-radius: 10px; padding: 3px 8px; font: 600 12px Pretendard, sans-serif; color: var(--ink); box-shadow: 0 1px 5px #1d446633; }
 .port-name-label.leaflet-tooltip::before { display: none; }
-.tab-content.hidden { display: none; }
-
-/* 플로팅 선택바 */
-.selection-bar {
-  position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(max(var(--aft-bottom-bar), env(safe-area-inset-bottom, 0px)) + 14px); z-index: 50;
-  display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 18px; border-radius: 18px;
-  background: oklch(0.26 0.02 255); color: #fff; box-shadow: 0 14px 34px oklch(0.25 0.03 255 / 0.35);
-  max-width: calc(100vw - 24px);
+@media (max-width: 899px) { .is-finding .coast .map { display: none; } .is-finding .coast { height: 104px; background: #fff; } .is-finding .panel { padding-top: 0; } }
+@media (min-width: 700px) and (max-width: 899px) { .coast .map { max-height: 520px; } .two { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) {
+  .home-main { max-width: 1180px; margin: 0 auto; padding: 28px; display: grid; grid-template-columns: minmax(340px, 400px) 1fr; gap: 36px; align-items: start; }
+  .home-side { display: block; position: sticky; top: 96px; }
+  .find { position: relative; top: auto; margin: 0 0 12px; box-shadow: none; background: var(--soft); }
+  .coast { border-radius: 24px; overflow: hidden; }
+  .panel { margin: 0; padding: 4px 0 40px; border-radius: 0; }
+  .ports { margin: 16px 0 0; padding: 0; }
+  .two { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .pickbar { left: 50%; right: auto; bottom: 24px; transform: translateX(-50%); width: 420px; border: 0; border-radius: 22px; padding: 10px; box-shadow: 0 12px 40px #17202b33; }
 }
-/* 진짜 원인: 위 규칙이 display:flex 를 직접 못박아 두고 있어서, hidden
-   속성의 브라우저 기본 display:none 과 우선순위가 동률이 되고, 나중에
-   선언된 이 클래스 규칙이 이겨버린다 - 그래서 selectedRow.hidden = true 를
-   아무리 해도 실제로는 계속 떠 있었다(항상 "0척 선택"으로 보이던 원인).
-   class+속성 조합(.selection-bar[hidden])은 .selection-bar 단독보다
-   명세상 우선순위가 항상 높으므로 이걸로 확실히 이긴다. */
-.selection-bar[hidden] { display: none; }
-.selection-count { font-size: 13.5px; font-weight: 700; white-space: nowrap; }
-.selection-btn {
-  height: 38px; padding: 0 15px; border-radius: 12px; border: none; background: oklch(1 0 0 / 0.14);
-  color: #fff; font-size: 13px; font-weight: 700; cursor: pointer;
-  white-space: nowrap; flex: none;
-}
-.selection-btn-danger { background: oklch(0.58 0.18 25); }
-.selection-btn-close { width: 38px; padding: 0; background: transparent; color: oklch(0.85 0.01 255); font-size: 17px; }
-.selection-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-/* FAB. 토스트는 이 버튼(과 같은 높이의 선택바)보다 위에 떠야 한다. */
-#aft-toast-stack { bottom: calc(max(var(--aft-bottom-bar), env(safe-area-inset-bottom, 0px)) + 78px); }
-.fab-register {
-  position: fixed; right: clamp(14px, 3vw, 28px); bottom: calc(max(var(--aft-bottom-bar), env(safe-area-inset-bottom, 0px)) + 14px); z-index: 45;
-  height: 54px; padding: 0 22px; border-radius: 18px; border: none; cursor: pointer;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225)); color: #fff;
-  font-size: 14.5px; font-weight: 750; letter-spacing: -0.3px;
-  box-shadow: 0 12px 30px oklch(0.55 0.14 245 / 0.4);
-}
-.fab-register:hover { transform: translateY(-2px); }
+@media (min-width: 900px) and (max-height: 700px) { .home-side { position: static; } }
+@media (hover: hover) { .b:not([aria-pressed=true]):hover { background: #eaeef3 !important; } }
 
 /* 등록/수정 모달 (중앙 팝업) */
 .modal-overlay {
-  position: fixed; inset: 0; z-index: 100; background: oklch(0.2 0.02 255 / 0.45); backdrop-filter: blur(4px);
+  position: fixed; inset: 0; z-index: 100; background: #0f172a73;
   display: none; align-items: center; justify-content: center; padding: 20px;
 }
 .modal-overlay.active { display: flex; }
@@ -564,486 +176,322 @@
    spin을 그대로 쓴다). 모달보다 위(z-index)에 떠서 모달을 닫은 뒤에도 계속
    보인다. */
 .page-loading-overlay {
-  position: fixed; inset: 0; z-index: 200; background: oklch(1 0 0 / 0.85);
+  position: fixed; inset: 0; z-index: 200; background: #ffffffd9;
   display: flex; align-items: center; justify-content: center;
 }
 .page-loading-overlay[hidden] { display: none; }
 .page-loading-inner { text-align: center; }
 .page-loading-inner .spinner {
-  width: 52px; height: 52px; border: 6px solid var(--line); border-top-color: var(--accent);
+  width: 44px; height: 44px; border: 4px solid #d5e2f7; border-top-color: var(--accent);
   border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 14px;
 }
-.page-loading-msg { font-size: 15px; color: var(--accent); font-weight: 750; }
+.page-loading-msg { font-size: 15px; color: var(--ink); font-weight: 600; }
 .modal-panel {
-  width: min(720px, 96vw); max-height: 88vh; overflow-y: auto; background: oklch(0.99 0.003 250);
-  border-radius: 24px; padding: 30px clamp(20px, 5vw, 40px) calc(env(safe-area-inset-bottom, 0px) + 30px);
+  width: min(560px, 96vw); max-height: 88vh; overflow-y: auto; background: #fff;
+  border-radius: 28px; padding: 30px clamp(20px, 5vw, 40px) calc(env(safe-area-inset-bottom, 0px) + 30px);
   margin: auto;
 }
 .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-.modal-title { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.8px; color: var(--ink); }
+.modal-title { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
 .modal-close {
-  border: none; background: oklch(0.94 0.008 250); width: 32px; height: 32px; border-radius: 11px;
-  font-size: 16px; color: oklch(0.45 0.02 255); cursor: pointer;
+  border: none; background: none; width: 44px; height: 44px; border-radius: 14px; margin: -6px -8px -6px 0; text-align: center;
+  font-size: 22px; color: var(--sub); cursor: pointer;
 }
 .modal-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
 .modal-field { display: grid; gap: 6px; }
 .modal-field-note { margin-top: 13px; }
-.modal-field-label { font-size: 12.5px; font-weight: 700; color: oklch(0.45 0.02 255); }
-.required { color: oklch(0.6 0.17 25); }
+.modal-field-label { font-size: 15px; font-weight: 500; color: var(--sub); }
+.required { color: var(--hot); }
 .modal-field input, .modal-field select, .modal-field textarea {
-  height: 48px; padding: 0 15px; border-radius: 14px; border: 1px solid var(--line); background: #fff;
-  font-size: 15px; font-weight: 600; outline: none; width: 100%; box-sizing: border-box;
+  height: 54px; padding: 0 16px; border-radius: 16px; border: 0; background: var(--soft); color: var(--ink);
+  font-size: 16px; font-weight: 500; outline: none; width: 100%; box-sizing: border-box;
 }
 .modal-field textarea { height: auto; min-height: 84px; padding: 12px 15px; font-size: 14.5px; font-weight: 550; resize: vertical; line-height: 1.5; }
-.modal-field input:focus, .modal-field select:focus, .modal-field textarea:focus { border-color: oklch(0.6 0.13 245); }
+.modal-field input:focus, .modal-field textarea:focus { box-shadow: 0 0 0 2px var(--ac); background: #fff; }
+.modal-field ::placeholder { color: #697586; opacity: 1; }
 .modal-actions { display: flex; gap: 9px; margin-top: 20px; }
-.modal-btn { flex: 1; height: 52px; border-radius: 15px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; }
-.modal-btn-cancel { border: 1px solid var(--line); background: #fff; color: oklch(0.45 0.02 255); }
+.modal-btn { flex: 1; height: 54px; border-radius: 16px; border: none; font-size: 16px; font-weight: 600; text-align: center; cursor: pointer; }
+.modal-btn-cancel { background: var(--soft); color: var(--sub); }
 .modal-btn-submit {
-  flex: 2; background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225)); color: #fff;
-  box-shadow: 0 8px 22px oklch(0.55 0.14 245 / 0.32);
+  flex: 2; background: var(--ac); color: #fff;
+
 }
-.modal-btn-submit.danger { background: linear-gradient(145deg, oklch(0.56 0.19 25), oklch(0.48 0.17 22)); box-shadow: none; }
-.modal-btn-submit:disabled { background: oklch(0.85 0.01 250); box-shadow: none; cursor: not-allowed; color: oklch(0.5 0.015 255); }
+.modal-btn-submit.danger { background: var(--hot); box-shadow: none; }
+.modal-btn-submit:disabled { background: #e4e8ee; cursor: not-allowed; color: var(--sub); }
 
 /* 확인문자 입력/확인/알림 팝업 - 크롬 기본 prompt/confirm/alert 대신 같은
    모달 디자인으로 통일한다. .modal-panel 재사용, 폭만 좁게. */
 .app-dialog-panel { width: min(420px, 92vw); padding: 26px 24px calc(env(safe-area-inset-bottom, 0px) + 26px); }
-.app-dialog-message { margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: oklch(0.4 0.015 255); white-space: pre-line; }
+.app-dialog-message { margin: 0 0 16px; font-size: 16px; line-height: 1.55; color: var(--sub); white-space: pre-line; }
 .app-dialog-panel .modal-field { margin-bottom: 4px; }
 
-/* Toast */
-.toast {
-  position: fixed; bottom: 30px; right: 30px; background: oklch(0.58 0.13 155); color: #fff;
-  padding: 14px 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); font-weight: 700;
-  z-index: 2000; opacity: 0; transform: translateY(20px); transition: opacity 0.3s ease, transform 0.3s ease;
-}
-.toast.show { opacity: 1; transform: translateY(0); }
-
-.app-dialog-error { margin: 0; font-size: 12.5px; font-weight: 650; line-height: 1.5; color: oklch(0.5 0.18 25); }
+.app-dialog-error { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.45; color: var(--hot-deep); }
 .app-dialog-error:not(:empty) { margin: 8px 0 0; }
 .dialog-spinner {
   display: inline-block; width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; border-radius: 50%;
   border: 2px solid oklch(1 0 0 / 0.4); border-top-color: #fff; animation: spin 0.8s linear infinite;
 }
 
+@keyframes spin { to { transform: rotate(360deg); } }
+.modal-panel .dd-btn { height: 54px; border: 0; border-radius: 16px; background: var(--soft); font-size: 16px; font-weight: 500; }
+.modal-panel .dd-btn.is-open { background: var(--soft); color: var(--ink); box-shadow: 0 0 0 2px var(--ac); }
+.modal-panel .dd-btn.is-open .dd-label.is-placeholder { color: var(--sub); }
 @media (max-width: 768px) {
-  .header-nav { display: none; }
-  .aux-links { order: 2; }
   .modal-form-grid { grid-template-columns: 1fr; }
-  .ship-grid { grid-template-columns: 1fr; }
+  .modal-overlay { align-items: flex-end; padding: 8px; }
+  .modal-panel { width: 100%; max-height: calc(100dvh - 48px); margin: 0; padding: 22px 18px 18px; }
 }
 </style>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-
 <script>
-// 전역 변수
 const cityPortMapping = {{ city_port_map|tojson }};
 const portCoordinates = {{ port_coordinates|tojson }};
-let allShips = [];
-let map = null;
-let filteredShips = [];
+const REGION_ORDER = {{ region_names|tojson }};
+// 서버가 최신 등록순으로 내려준다
+const boats = {{ boats_json|tojson }}.map((b, i) => ({
+    id: b.id, region: b.city, port: b.port, name: b.name, url: b.url, note: b.note || '', date: b.registered_date, order: i,
+}));
+const $id = id => document.getElementById(id);
 
-// 페이지 로드시 초기화
-document.addEventListener('DOMContentLoaded', function() {
-    enhanceSelect(document.getElementById('portFilter'));
-    initializeData();
-    initializeEventListeners();
-    initializeRegisterModal();
-});
+// 화면 상태. region/port 는 지도와 항구 칩으로 좁힌 값, picking 은 여러 척 고르는 중이면 고른 id 모음.
+const view = { q: '', region: '', port: '', sort: 'region', picking: null };
+const SORTS = [['region', '지역별'], ['recent', '최근 등록순'], ['name', '이름순']];
 
-// 데이터 초기화
-function initializeData() {
-    // 서버에서 전달받은 데이터를 JavaScript 객체로 변환
-    const serverData = {{ boats_json|tojson }};
+const inRegion = r => boats.filter(b => b.region === r);
+const regionList = () => [...new Set([...REGION_ORDER, ...boats.map(b => b.region)])]
+    .map(name => ({ name, count: inRegion(name).length })).filter(r => r.count);
 
-    allShips = serverData.map((boat, index) => ({
-        id: boat.id,
-        region: boat.city,
-        port: boat.port,
-        name: boat.name,
-        url: boat.url,
-        note: boat.note,
-        registered_date: boat.registered_date,
-        registration_number: boat.name, // 임시로 이름을 등록번호로 사용
-        _serverOrder: index // 서버가 이미 최신등록순으로 내려준 원래 순서 - "최신등록순" 정렬 복원용
+function visibleBoats() {
+    const q = view.q.trim().toLowerCase();
+    const list = boats.filter(b => q
+        ? (b.name + ' ' + b.region + ' ' + b.port).toLowerCase().includes(q)
+        : (!view.region || b.region === view.region) && (!view.port || b.port === view.port));
+    return view.sort === 'name' ? list.sort((a, b) => a.name.localeCompare(b.name, 'ko')) : list;
+}
+
+function tile(b, sub) {
+    const on = view.picking && view.picking.has(b.id);
+    return `<button type="button" class="b" data-boat="${b.id}"${view.picking ? ` aria-pressed="${on}"` : ''}><span>${UI.esc(b.name)}</span><small>${UI.esc(sub)}</small>${view.picking ? `<span class="tick">${UI.icon('ok')}</span>` : ''}</button>`;
+}
+
+function renderBoats() {
+    const list = visibleBoats(), box = $id('shipTableBody');
+    if (!list.length) {
+        box.innerHTML = boats.length
+            ? `<div class="empty"><b>'${UI.esc(view.q.trim())}' 배가 없어요</b>다른 이름이나 항구로 찾아보세요</div>`
+            : '<div class="empty"><b>아직 등록된 배가 없어요</b>자주 타는 배를 등록하면 자리를 한 번에 확인할 수 있어요</div>';
+    } else if (view.sort === 'region') {
+        box.innerHTML = regionList().map(r => {
+            const mine = list.filter(b => b.region === r.name);
+            return mine.length ? `<div class="g"><b>${UI.esc(r.name)}</b><small>${mine.length}척</small><a href="/status?regions=${encodeURIComponent(r.name)}">예약현황${UI.icon('right')}</a></div><div class="two">${mine.map(b => tile(b, b.port)).join('')}</div>` : '';
+        }).join('');
+    } else {
+        box.innerHTML = `<div class="two first">${list.map(b => tile(b, view.sort === 'recent' ? `${b.region}, ${b.date} 등록` : `${b.region} ${b.port}`)).join('')}</div>`;
+    }
+}
+
+function renderMap() {
+    const box = $id('coast'), had = box.contains(document.activeElement) && document.activeElement.dataset.region;
+    box.innerHTML = UI.map(regionList(), r => r === view.region, 72, 34);
+    if (had) box.querySelector(`[data-region="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
+}
+
+// 고른 지역에 항구가 둘 이상이면 항구로 더 좁힐 수 있게 칩을 낸다. 지도에 없는 지역도 여기서 고른다.
+function renderPorts() {
+    const box = $id('portChips');
+    let chips = [];
+    if (!view.q.trim()) {
+        const ports = view.region ? [...new Set(inRegion(view.region).map(b => b.port))] : [];
+        if (ports.length > 1) chips = [['', '전체'], ...ports.map(p => [p, p])].map(([v, t]) => `<button type="button" data-port="${UI.esc(v)}" aria-pressed="${v === view.port}">${UI.esc(t)}</button>`);
+        chips.push(...UI.offMap(regionList()).map(r => `<button type="button" data-region="${UI.esc(r.name)}" aria-pressed="${r.name === view.region}">${UI.esc(r.name)} ${r.count}</button>`));
+    }
+    box.hidden = !chips.length;
+    box.innerHTML = chips.join('');
+}
+function render() { renderMap(); renderPorts(); renderBoats(); }
+
+/* 여러 척 골라 지우기 */
+function setPicking(on) {
+    view.picking = on ? new Set() : null;
+    $id('home').classList.toggle('picking', on);
+    $id('selection-bar').hidden = !on;
+    renderBoats();
+    syncPickBar();
+    if (on) $id('clear-selection').focus({ preventScroll: true });
+}
+function syncPickBar() {
+    const n = view.picking ? view.picking.size : 0, btn = $id('delete-selected');
+    btn.disabled = !n;
+    btn.textContent = n ? `${n}척 지우기` : '지울 배를 골라주세요';
+}
+
+async function deleteBoats(list) {
+    // 몇 척인지만이 아니라 어느 배인지 보여준다 - 잘못 고른 배를 여기서 알아챌 수 있어야 한다.
+    const shown = list.slice(0, 5).map(b => '· ' + b.name).join('\n');
+    const rest = list.length > 5 ? `\n외 ${list.length - 5}척` : '';
+    const ok = await appConfirm(`지우면 되돌릴 수 없어요.\n\n${shown}${rest}`, `배 ${list.length}척을 지울까요?`,
+        { confirmText: `${list.length}척 지우기`, danger: true });
+    if (!ok) return;
+    const key = await verifyAdminKey('배를 지우려면 확인 문자를 입력하세요.');
+    if (!key) return;
+    showPageLoading('지우는 중…');
+    try {
+        const form = $id('delete-form'), data = new FormData(form);
+        list.forEach(b => data.append('delete_ids', b.id));
+        data.set('admin_key', key);
+        const resp = await fetch(form.action, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: data });
+        const body = await resp.json();
+        if (!resp.ok || !body.success) throw new Error(body.message || '지우지 못했어요. 잠시 후 다시 시도해주세요.');
+        showToast(body.message || '선택한 배를 지웠어요.', { type: 'success' });
+        setTimeout(() => window.location.reload(), 1000);
+    } catch (err) {
+        hidePageLoading();
+        await appAlert(err.message);
+    }
+}
+
+async function editBoat(b) {
+    const key = await verifyAdminKey('배 정보를 고치려면 확인 문자를 입력하세요.');
+    if (key) window.openEditModal(b.id, b.region, b.port, b.name, b.url, b.note, key);
+}
+
+/* 배를 누르면 */
+function openBoat(b) {
+    const q = new URLSearchParams({ regions: b.region, boats: b.name });
+    const el = UI.sheet(UI.head(b.name, `${b.region} ${b.port}`) +
+        `<dl class="dl"><dt>등록한 날</dt><dd>${UI.esc(b.date)}</dd></dl>${b.note ? `<p class="memo">${UI.esc(b.note)}</p>` : ''}` +
+        `<a class="pri" href="/status?${q}">이 배 예약현황 보기</a>` +
+        `<div class="act"><a class="sec" href="${UI.esc(b.url)}" target="_blank" rel="noopener noreferrer">예약 사이트</a><button type="button" class="sec" data-do="edit">정보 수정</button></div>` +
+        `<button type="button" class="lnk" data-do="delete">목록에서 지우기</button>`, { label: b.name });
+    el.onclick = e => {
+        const act = e.target.closest('[data-do]')?.dataset.do;
+        if (!act) return;
+        UI.close();
+        if (act === 'edit') editBoat(b); else deleteBoats([b]);
+    };
+}
+
+/* 더보기 */
+function openMore() {
+    const el = UI.sheet(UI.head('더보기') +
+        `<div class="seg"><p>보는 순서</p><div class="chips">${SORTS.map(([k, t]) => `<button type="button" data-sort="${k}" aria-pressed="${k === view.sort}">${t}</button>`).join('')}</div></div>` +
+        `<button type="button" class="opt" data-do="map">항구 지도 크게 보기</button>
+        <a class="opt" href="{{ url_for('views.download_excel') }}">엑셀로 내려받기</a>
+        <button type="button" class="opt" data-do="upload">엑셀로 한꺼번에 등록</button>
+        <a class="opt" href="{{ url_for('views.admin_page') }}">관리자 화면</a>
+        <button type="button" class="opt red" data-do="pick">여러 척 골라 지우기</button>`, { label: '더보기' });
+    el.onclick = e => {
+        const t = e.target.closest('[data-sort],[data-do],a');
+        if (!t) return;
+        if (t.dataset.sort) {
+            view.sort = t.dataset.sort;
+            el.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b === t));
+            renderBoats();
+            return;
+        }
+        UI.close();
+        if (t.dataset.do === 'map') openPortMap();
+        else if (t.dataset.do === 'upload') $id('excel-upload-input').click();
+        else if (t.dataset.do === 'pick') setPicking(true);
+    };
+}
+
+/* 항구 지도(실제 지도). 여는 사람만 지도 프로그램을 내려받게 그때 불러온다. */
+let leafletReady = null;
+function loadLeaflet() {
+    return leafletReady || (leafletReady = new Promise((ok, fail) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        const js = document.createElement('script');
+        js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        js.onload = ok;
+        js.onerror = () => { leafletReady = null; js.remove(); fail(); };
+        document.head.append(css, js);
     }));
-
-    filteredShips = [...allShips];
-    updateFilters();
-    renderSortToggleUI();
-    sortFilteredShips();
-    renderShips(filteredShips);
 }
-
-// 정렬 - "최신등록순"은 서버가 내려준 원래 순서(_serverOrder)를 그대로 복원,
-// "이름순"은 클라이언트에서 이름 가나다순으로 다시 정렬한다. 재조회 없이
-// filteredShips 배열 자체를 in-place 정렬해서 바로 renderShips 로 넘긴다.
-//
-// 방향(최신↔오래된, 가나다↔하파타)까지 표현해달라는 요청(정렬 버튼에 위아래
-// 구분이 없었다) - 이미 활성인 버튼을 다시 누르면 방향이 뒤집힌다. 비활성
-// 버튼은 중립 라벨만 보여주고, 활성 버튼만 현재 방향에 맞는 라벨+화살표를
-// 보여준다(엑셀/노션류 정렬 가능한 열 헤더와 같은 관용구 - 안 누른 열까지
-// 화살표를 달면 오히려 지금 뭐가 기준인지 헷갈린다).
-const SORT_LABELS = {
-    recent: { newest: '최신등록순 ▾', oldest: '오래된순 ▴' },
-    name: { asc: '가나다순 ▾', desc: '하파타순 ▴' },
-};
-const SORT_NEUTRAL_LABEL = { recent: '최신등록순', name: '이름순' };
-const SORT_DEFAULT_DIR = { recent: 'newest', name: 'asc' };
-
-let currentShipSort = { key: 'recent', dir: 'newest' };
-
-function renderSortToggleUI() {
-    document.querySelectorAll('#ship-sort-toggle .sort-toggle-btn').forEach(btn => {
-        const key = btn.dataset.sortKey;
-        const isActive = key === currentShipSort.key;
-        btn.classList.toggle('is-active', isActive);
-        btn.textContent = isActive ? SORT_LABELS[key][currentShipSort.dir] : SORT_NEUTRAL_LABEL[key];
-    });
-}
-
-function sortFilteredShips() {
-    const { key, dir } = currentShipSort;
-    if (key === 'name') {
-        const mul = dir === 'asc' ? 1 : -1;
-        filteredShips.sort((a, b) => a.name.localeCompare(b.name, 'ko') * mul);
-    } else {
-        const mul = dir === 'newest' ? 1 : -1;
-        filteredShips.sort((a, b) => (a._serverOrder - b._serverOrder) * mul);
+async function openPortMap() {
+    const el = UI.sheet(UI.head('항구 지도', '숫자를 누르면 그 항구의 배가 나와요') + '<div class="port-map" id="port-map"><i class="spin"></i></div>', { label: '항구 지도', wide: true });
+    el.onclick = null;
+    try { await loadLeaflet(); } catch (e) {
+        if ($id('port-map')) $id('port-map').textContent = '지도를 불러오지 못했어요. 인터넷 연결을 확인해주세요.';
+        return;
     }
-}
-
-// 지도 초기화. 항구 하나에 등록된 배가 여러 척이면 겹쳐 찍는 대신 그 항구
-// 위치에 뱃지 하나로 모아서 척수를 숫자로 보여준다(직접 입력으로 새로 추가된
-// 항구처럼 좌표가 없는 곳은 기존과 동일하게 조용히 건너뛴다).
-function initMap() {
-    if (map) return;
-
-    map = L.map('map').setView([35.5, 127.5], 7);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors'
-    }).addTo(map);
-
-    const portGroups = {};
-    allShips.forEach(ship => {
-        const coords = getPortCoordinates(ship.port);
-        if (!coords) return;
-        const key = ship.region + '|' + ship.port;
-        if (!portGroups[key]) {
-            portGroups[key] = { coords, region: ship.region, port: ship.port, ships: [] };
-        }
-        portGroups[key].ships.push(ship);
+    const box = $id('port-map');
+    if (!box) return;                     // 기다리는 사이 닫았다
+    box.innerHTML = '';
+    box.style.display = 'block';
+    const map = L.map(box).setView([35.9, 126.8], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+    const groups = {};
+    boats.forEach(b => { if (portCoordinates[b.port]) (groups[b.region + '|' + b.port] ||= []).push(b); });
+    Object.values(groups).forEach(list => {
+        const { region, port } = list[0], c = portCoordinates[port];
+        L.marker([c.lat, c.lon], { title: port, icon: L.divIcon({ className: 'port-count-marker', html: String(list.length), iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(map)
+            .bindTooltip(UI.esc(port), { permanent: true, direction: 'right', offset: [11, 0], className: 'port-name-label' })
+            .bindPopup(`<b>${UI.esc(region)} ${UI.esc(port)}</b><br>` + list.map(b => `<a href="${UI.esc(b.url)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:6px 0;font-size:15px">${UI.esc(b.name)}</a>`).join(''));
     });
+    setTimeout(() => map.invalidateSize(), 400);   // 시트가 올라오는 동안 잰 크기를 바로잡는다
+}
 
-    Object.values(portGroups).forEach(group => {
-        const icon = L.divIcon({
-            className: 'port-count-marker',
-            html: `<span>${group.ships.length}</span>`,
-            iconSize: [30, 30],
-            iconAnchor: [15, 15], // 기본값(핀처럼 하단 중앙)이 아니라 원의 중심을 좌표에 맞춘다
-        });
-        const marker = L.marker(group.coords, { icon }).addTo(map);
-        // 항구 이름을 클릭 안 해도 지도 위에 항상 보이게 - 척수 배지만으로는
-        // 어느 항구인지 지도만 보고는 알 수 없어서 사용자가 요청함.
-        marker.bindTooltip(group.port, {
-            permanent: true, direction: 'right', offset: [11, 0], className: 'port-name-label'
-        });
-        const shipRows = group.ships.map(s =>
-            `<a href="${s.url}" target="_blank" style="display:block; color:#3b82f6; text-decoration:none; padding:2px 0;">${s.name}</a>`
-        ).join('');
-        marker.bindPopup(`
-            <div style="text-align: center;">
-                <h4 style="margin: 0 0 8px 0; color: #1e293b;">${group.region} ${group.port}</h4>
-                <div style="color: #64748b; font-size: 12px; text-align: left;">${shipRows}</div>
-            </div>
-        `);
+function bindHome() {
+    $id('searchInput').addEventListener('input', e => {
+        view.q = e.target.value;
+        $id('home').classList.toggle('is-finding', !!view.q.trim());
+        renderPorts();
+        renderBoats();
     });
+    $id('coast').addEventListener('click', e => { const t = e.target.closest('[data-region]'); if (t) pickRegion(t.dataset.region); });
+    $id('portChips').addEventListener('click', e => {
+        const t = e.target.closest('button');
+        if (!t) return;
+        if (t.dataset.region) { pickRegion(t.dataset.region); return; }
+        view.port = t.dataset.port;
+        renderPorts();
+        renderBoats();
+    });
+    $id('shipTableBody').addEventListener('click', e => {
+        const t = e.target.closest('[data-boat]');
+        const b = t && boats.find(x => x.id === Number(t.dataset.boat));
+        if (!b) return;
+        if (!view.picking) { openBoat(b); return; }
+        if (!view.picking.delete(b.id)) view.picking.add(b.id);
+        t.setAttribute('aria-pressed', view.picking.has(b.id));
+        syncPickBar();
+    });
+    $id('more-btn').addEventListener('click', openMore);
+    $id('clear-selection').addEventListener('click', () => setPicking(false));
+    $id('delete-selected').addEventListener('click', () => deleteBoats(boats.filter(b => view.picking.has(b.id))));
+    $id('excel-upload-input').addEventListener('change', handleFileUpload);
+}
+function pickRegion(name) {
+    view.region = view.region === name ? '' : name;
+    view.port = '';
+    render();
 }
 
-// 항구 좌표 데이터. 서버가 config/constants.py 의 PORT_COORDINATES 를 그대로
-// 내려준다 - 항구 목록(city_port_map)과 소스가 갈리면 새 항구를 추가해도
-// 지도에 좌표가 안 맞는 일이 생기므로 단일 출처를 쓴다.
-function getPortCoordinates(port) {
-    const c = portCoordinates[port];
-    return c ? [c.lat, c.lon] : null;
-}
+document.addEventListener('DOMContentLoaded', () => { bindHome(); render(); initializeRegisterModal(); });
 
-// 목록/지도 뷰 전환 (새 디자인 전용)
-function setView(view) {
-    const listTab = document.getElementById('listTab');
-    const mapTab = document.getElementById('mapTab');
-    const listBtn = document.getElementById('view-list-btn');
-    const mapBtn = document.getElementById('view-map-btn');
-    if (listTab) listTab.classList.toggle('hidden', view !== 'list');
-    if (mapTab) mapTab.classList.toggle('hidden', view !== 'map');
-    if (listBtn) listBtn.classList.toggle('active', view === 'list');
-    if (mapBtn) mapBtn.classList.toggle('active', view === 'map');
-
-    if (view === 'map') {
-        // #mapTab 이 display:none 이었다가 막 보이는 시점이라 Leaflet 이 컨테이너
-        // 크기를 잘못 잴 수 있다 - 초기화 직후에도 invalidateSize 로 한 번 더
-        // 맞춰줘야 지도가 .map-view 의 520px 를 벗어나지 않는다.
-        if (!map) {
-            setTimeout(() => { initMap(); map.invalidateSize(); }, 100);
-        } else {
-            setTimeout(() => map.invalidateSize(), 100);
-        }
+// 엑셀 업로드. 여러 배를 한 번에 등록·수정할 수 있어 등록/삭제와 같은 확인 문자를 받는다.
+async function handleFileUpload(event) {
+    const input = event.target, file = input.files[0];
+    if (!file) return;
+    const key = await verifyAdminKey('엑셀로 등록하려면 확인 문자를 입력하세요.');
+    if (!key) { input.value = ''; return; }
+    const data = new FormData();
+    data.append('excel_file', file);
+    data.append('admin_key', key);
+    showPageLoading('올리는 중…');
+    try {
+        const body = await (await fetch("{{ url_for('views.upload_excel') }}", { method: 'POST', body: data })).json();
+        if (!body.success) throw new Error(body.message);
+        showToast(body.message || '엑셀을 올렸어요.', { type: 'success' });
+        setTimeout(() => window.location.reload(), 1000);
+    } catch (err) {
+        hidePageLoading();
+        await appAlert(err instanceof TypeError || !err.message ? '올리지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요.' : err.message, '엑셀을 올리지 못했어요');
+    } finally {
+        input.value = '';
     }
-}
-
-// 선박 카드 렌더링
-function renderShips(ships) {
-    const container = document.getElementById('shipTableBody');
-
-    if (ships.length === 0) {
-        container.innerHTML = `
-            <div class="empty-state">
-                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d="M12 1v6m0 6v6"/>
-                    <path d="m1 12 6 0m6 0 6 0"/>
-                </svg>
-                <p>조건에 맞는 배가 없어요</p>
-                <button type="button" class="btn-primary-sm" onclick="resetFilters()">전체 목록 보기</button>
-            </div>
-        `;
-    } else {
-        container.innerHTML = ships.map((ship, index) => `
-            <article class="ship-row ship-card" data-region="${ship.region}" data-port="${ship.port}" data-name="${ship.name}" data-url="${ship.url}" data-note="${ship.note || ''}">
-                <div class="ship-card-inner">
-                    <label class="ship-check">
-                        <input type="checkbox" name="delete_ids" value="${ship.id}" class="row-check">
-                        <span class="check-mark">✓</span>
-                    </label>
-                    <div class="ship-card-body">
-                        <div class="ship-card-meta">
-                            <span class="region-badge">${ship.region}</span>
-                            <span class="port-text">${ship.port}</span>
-                            <span class="ship-no">#${index + 1}</span>
-                            <span class="ship-registered-date">${ship.registered_date || '-'} 등록</span>
-                        </div>
-                        <h3 class="ship-name">${ship.name}</h3>
-                        <p class="ship-note">${ship.note || '등록된 비고 없음'}</p>
-                        <button type="button" class="ship-note-toggle" hidden>더보기</button>
-                        <div class="ship-card-actions">
-                            <a href="${ship.url}" target="_blank" class="ship-link">예약 페이지 →</a>
-                            <button type="button" class="ship-edit-btn">수정</button>
-                        </div>
-                    </div>
-                </div>
-            </article>
-        `).join('');
-    }
-
-    // 체크박스 / 카드별 수정버튼 이벤트 재설정
-    initializeCheckboxEvents();
-    initializeShipEditButtons();
-    initializeShipNoteToggles();
-}
-
-// 필터 옵션(지역 chip / 항구 select) 업데이트
-function updateFilters() {
-    // 지역을 정의된 순서대로 정렬
-    const regionOrder = ['인천', '안산', '화성', '평택', '당진', '서산', '태안', '보령', '군산', '격포', '여수', '고흥'];
-    const regions = regionOrder.filter(r => cityPortMapping[r]);
-
-    const ports = [...new Set(Object.values(cityPortMapping).flat())].sort();
-
-    const regionFilter = document.getElementById('regionFilter');
-    const portFilter = document.getElementById('portFilter');
-
-    regionFilter.innerHTML = '<option value="">지역</option>' +
-        regions.map(r => `<option value="${r}">${r}</option>`).join('');
-
-    portFilter.innerHTML = '<option value="">전체 항구</option>' +
-        ports.map(p => `<option value="${p}">${p}</option>`).join('');
-
-    // 지역 chip 렌더링 (regionFilter select 값과 동기화되는 새 디자인 UI)
-    renderRegionChips(regions);
-}
-
-// 지역 chip 렌더링 (regionFilter select 값을 그대로 구동, 클릭시 select에 위임)
-function renderRegionChips(regions) {
-    const container = document.getElementById('regionChips');
-    if (!container) return;
-    const counts = {};
-    allShips.forEach(s => { counts[s.region] = (counts[s.region] || 0) + 1; });
-    const currentRegion = document.getElementById('regionFilter').value;
-
-    const chips = [{ label: '전체', value: '', count: allShips.length }]
-        .concat(regions.map(r => ({ label: r, value: r, count: counts[r] || 0 })));
-
-    container.innerHTML = chips.map(c => `
-        <button type="button" class="region-chip${c.value === currentRegion ? ' active' : ''}" data-region="${c.value}">
-            ${c.label}<span class="chip-count">${c.count}</span>
-        </button>
-    `).join('');
-
-    container.querySelectorAll('.region-chip').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const regionFilter = document.getElementById('regionFilter');
-            regionFilter.value = this.getAttribute('data-region');
-            regionFilter.dispatchEvent(new Event('change'));
-            syncRegionChipActive();
-        });
-    });
-}
-
-// 현재 regionFilter.value 에 맞춰 chip active 상태 동기화
-function syncRegionChipActive() {
-    const current = document.getElementById('regionFilter').value;
-    document.querySelectorAll('.region-chip').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-region') === current);
-    });
-}
-
-// 선박 필터링
-function filterShips() {
-    const search = document.getElementById('searchInput').value.toLowerCase().trim();
-    const region = document.getElementById('regionFilter').value;
-    const port = document.getElementById('portFilter').value;
-
-    filteredShips = allShips.filter(ship => {
-        const matchSearch = !search ||
-            ship.name.toLowerCase().includes(search) ||
-            ship.region.toLowerCase().includes(search) ||
-            ship.port.toLowerCase().includes(search);
-
-        const matchRegion = !region || ship.region === region;
-        const matchPort = !port || ship.port === port;
-
-        return matchSearch && matchRegion && matchPort;
-    });
-
-    sortFilteredShips();
-    renderShips(filteredShips);
-}
-
-// 필터 초기화
-function resetFilters() {
-    document.getElementById('searchInput').value = '';
-    document.getElementById('regionFilter').value = '';
-    // 지역 필터가 항구 목록을 그 지역 것으로 좁혀 두므로, 초기화하면 전체 항구로 되돌린다.
-    updateFilters();
-    document.getElementById('portFilter').ddRefresh();
-    filterShips();
-    syncRegionChipActive();
-}
-
-// 선택 상태(플로팅 액션바 / 전체선택 / 안내문구) 갱신
-function updateSelectionUI() {
-    const checkedCount = document.querySelectorAll('.row-check:checked').length;
-    const bar = document.getElementById('selection-bar');
-    const countLabel = document.getElementById('selection-count-label');
-    const selectedHint = document.getElementById('selectedLabel');
-    if (countLabel) countLabel.textContent = checkedCount + '척 선택';
-    if (selectedHint) selectedHint.textContent = checkedCount ? checkedCount + '척 선택됨' : '체크해서 수정 · 삭제할 수 있어요';
-    if (bar) bar.hidden = checkedCount === 0;
-
-    // 수정은 한 번에 한 척만 가능하다 - 여러 척을 체크하면 눌러도 안내만
-    // 뜨던 것을, 아예 눌리지 않게(비활성) 바꿨다.
-    const editBtn = document.getElementById('edit-selected');
-    if (editBtn) editBtn.disabled = checkedCount !== 1;
-
-    // 선택바와 '새 배 등록' 플로팅 버튼이 같은 하단 위치를 두고 겹친다
-    // (좁은 화면에서 실제로 서로 밀고 들어가 '수정'/'삭제' 글자가 세로로
-    // 밀리는 문제가 있었다). 위치를 계산으로 갈라놓는 대신, 배를 고르는
-    // 중에는 새로 등록할 때가 아니므로 등록 버튼을 잠깐 숨긴다.
-    const fab = document.getElementById('fab-register');
-    if (fab) fab.hidden = checkedCount > 0;
-}
-
-// 체크박스 이벤트 초기화
-function initializeCheckboxEvents() {
-    const selectAllCheckbox = document.getElementById('select-all');
-    const rowChecks = document.querySelectorAll('.row-check');
-
-    // 전체 선택 체크박스 이벤트
-    if (selectAllCheckbox) {
-        selectAllCheckbox.addEventListener('change', function() {
-            rowChecks.forEach(check => check.checked = selectAllCheckbox.checked);
-            updateSelectionUI();
-        });
-    }
-
-    // 개별 체크박스 이벤트
-    rowChecks.forEach(check => {
-        check.addEventListener('change', function() {
-            const checkedCount = document.querySelectorAll('.row-check:checked').length;
-            selectAllCheckbox.checked = checkedCount === rowChecks.length;
-            updateSelectionUI();
-        });
-    });
-
-    updateSelectionUI();
-}
-
-// 카드의 "수정" 버튼 -> 수정 모달 오픈 (row-check 기반 openEditModal 재사용)
-function initializeShipEditButtons() {
-    document.querySelectorAll('.ship-edit-btn').forEach(btn => {
-        btn.addEventListener('click', async function() {
-            const row = this.closest('.ship-row');
-            const checkbox = row.querySelector('.row-check');
-            const boatId = checkbox.value;
-            const region = row.getAttribute('data-region');
-            const port = row.getAttribute('data-port');
-            const name = row.getAttribute('data-name');
-            const url = row.getAttribute('data-url') || '';
-            const note = row.getAttribute('data-note') || '';
-
-            const key = await verifyAdminKey('배 정보 수정을 위해 확인 문자를 입력하세요.');
-            if (!key) return;
-
-            window.openEditModal(boatId, region, port, name, url, note, key);
-        });
-    });
-}
-
-// 비고가 2줄을 넘겨 잘린 카드에만 "더보기" 버튼을 보여주고, 눌러서
-// 펼치고/접을 수 있게 한다. 모바일은 hover가 안 되니 title 툴팁으로는
-// 잘린 비고를 볼 방법이 없다는 실제 피드백("모바일에서는 어떻게 봐야되니
-// 볼 수가 없어")에 따른 것 - status.html의 결과 카드 비고는 hover 툴팁으로
-// 충분하지만(데스크톱 위주 화면), 여긴 배 목록이라 모바일 비중이 크다.
-function initializeShipNoteToggles() {
-    document.querySelectorAll('.ship-note').forEach(note => {
-        const toggle = note.nextElementSibling;
-        if (!toggle || !toggle.classList.contains('ship-note-toggle')) return;
-
-        note.classList.remove('is-expanded');
-        toggle.hidden = true;
-        toggle.textContent = '더보기';
-
-        // 실측 버그 2건 연속: (1) clientHeight, (2) line-height*2 계산 -
-        // 둘 다 line-clamp가 "걸린 채로" 잰 값을 신뢰했는데, -webkit-box +
-        // -webkit-line-clamp 조합에서 scrollHeight/clientHeight가 브라우저·
-        // 버전마다 다르게 나와(시크릿 창 - 캐시 전혀 없음 - 에서도 짧은
-        // placeholder 비고까지 전부 "더보기"가 뜨는 게 재현됨) 두 방식 다
-        // 못 믿게 됐다. line-clamp를 아예 잠깐 꺼서 순수 block 레이아웃의
-        // "진짜 자연 높이"를 재고(이 값은 line-clamp 박스 모델과 무관해
-        // 브라우저 차이가 없다) 곧바로 되돌린다 - 재는 동안 화면엔 안
-        // 그려지므로(동기 실행, paint 전) 깜빡임도 없다.
-        const prevClamp = note.style.webkitLineClamp;
-        const prevDisplay = note.style.display;
-        note.style.webkitLineClamp = 'unset';
-        note.style.display = 'block';
-        const naturalHeight = note.scrollHeight;
-        note.style.webkitLineClamp = prevClamp;
-        note.style.display = prevDisplay;
-
-        const lineHeight = parseFloat(getComputedStyle(note).lineHeight) || 18;
-        const twoLineHeight = lineHeight * 2 + 1;
-        if (naturalHeight > twoLineHeight) {
-            toggle.hidden = false;
-            toggle.onclick = function() {
-                const expanded = note.classList.toggle('is-expanded');
-                toggle.textContent = expanded ? '접기' : '더보기';
-            };
-        }
-    });
 }
 
 // ------------------------------------------------------------------
@@ -1170,184 +618,6 @@ async function verifyAdminKey(promptMessage) {
     });
 }
 
-// 이벤트 리스너 초기화
-function initializeEventListeners() {
-    // 검색 입력
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput) {
-        searchInput.addEventListener('input', filterShips);
-    }
-
-    // 정렬 토글 (최신등록순/이름순, 방향 포함) - 예약현황 화면의 정렬 버튼과
-    // 같은 pill 방식이되, 이미 활성인 버튼을 다시 누르면 방향을 뒤집는다.
-    const sortToggle = document.getElementById('ship-sort-toggle');
-    if (sortToggle) {
-        const sortButtons = Array.from(sortToggle.querySelectorAll('.sort-toggle-btn'));
-        sortButtons.forEach(btn => {
-            btn.addEventListener('click', () => {
-                const key = btn.dataset.sortKey;
-                if (!key) return;
-                if (key === currentShipSort.key) {
-                    const dirs = key === 'name' ? ['asc', 'desc'] : ['newest', 'oldest'];
-                    currentShipSort.dir = currentShipSort.dir === dirs[0] ? dirs[1] : dirs[0];
-                } else {
-                    currentShipSort = { key, dir: SORT_DEFAULT_DIR[key] };
-                }
-                renderSortToggleUI();
-                sortFilteredShips();
-                renderShips(filteredShips);
-            });
-        });
-    }
-
-    // 필터 선택
-    const regionFilter = document.getElementById('regionFilter');
-    const portFilter = document.getElementById('portFilter');
-
-    if (regionFilter) {
-        regionFilter.addEventListener('change', function() {
-            // 지역이 변경되면 항구 필터 업데이트
-            const selectedRegion = this.value;
-            const availablePorts = selectedRegion ?
-                (cityPortMapping[selectedRegion] || []).sort() :
-                [...new Set(Object.values(cityPortMapping).flat())].sort();
-
-            const portFilter = document.getElementById('portFilter');
-            const currentPortValue = portFilter.value;
-
-            portFilter.innerHTML = '<option value="">전체 항구</option>' +
-                availablePorts.map(p => `<option value="${p}"${p === currentPortValue ? ' selected' : ''}>${p}</option>`).join('');
-
-            filterShips();
-            syncRegionChipActive();
-        });
-    }
-
-    if (portFilter) {
-        portFilter.addEventListener('change', filterShips);
-    }
-
-    // 목록/지도 토글
-    const viewListBtn = document.getElementById('view-list-btn');
-    const viewMapBtn = document.getElementById('view-map-btn');
-    if (viewListBtn) viewListBtn.addEventListener('click', () => setView('list'));
-    if (viewMapBtn) viewMapBtn.addEventListener('click', () => setView('map'));
-
-    // 편집 버튼 (플로팅 선택바) - 여러 척 선택 시엔 버튼 자체가 비활성(updateSelectionUI)
-    // 이라 여기 도달할 땐 이미 정확히 1척이다.
-    const editButton = document.getElementById('edit-selected');
-    if (editButton) {
-        editButton.addEventListener('click', async function() {
-            const checked = Array.from(document.querySelectorAll('.row-check:checked'));
-            if (checked.length !== 1) return;
-
-            const key = await verifyAdminKey('배 정보 수정을 위해 확인 문자를 입력하세요.');
-            if (!key) return;
-
-            const boatId = checked[0].value;
-            const row = checked[0].closest('.ship-row');
-
-            // 행에서 배 정보 가져오기
-            const region = row.getAttribute('data-region');
-            const port = row.getAttribute('data-port');
-            const name = row.getAttribute('data-name');
-            const url = row.getAttribute('data-url') || '';
-            const note = row.getAttribute('data-note') || '';
-
-            // 모달을 수정 모드로 열기
-            openEditModal(boatId, region, port, name, url, note, key);
-        });
-    }
-
-    // 삭제 버튼 (플로팅 선택바)
-    const deleteButton = document.getElementById('delete-selected');
-    const deleteForm = document.getElementById('delete-form');
-
-    if (deleteButton && deleteForm) {
-        deleteButton.addEventListener('click', async function() {
-            const checked = Array.from(document.querySelectorAll('.row-check:checked'));
-            if (checked.length === 0) {
-                await appAlert('삭제할 배를 선택하세요.');
-                return;
-            }
-
-            // 몇 척인지만이 아니라 어느 배인지 보여준다 - 잘못 체크한 배를 여기서 알아챌 수 있어야 한다.
-            const names = checked.map(c => c.closest('.ship-row').getAttribute('data-name'));
-            const shown = names.slice(0, 5).map(n => '· ' + n).join('\n');
-            const rest = names.length > 5 ? `\n외 ${names.length - 5}척` : '';
-            const ok = await appConfirm(
-                `아래 배를 목록에서 삭제합니다. 삭제하면 되돌릴 수 없어요.\n\n${shown}${rest}`,
-                `배 ${names.length}척 삭제`,
-                { confirmText: `${names.length}척 삭제`, danger: true });
-            if (!ok) return;
-
-            const key = await verifyAdminKey('배 삭제를 위해 확인 문자를 입력하세요.');
-            if (!key) return;
-
-            deleteButton.disabled = true;
-            showPageLoading('삭제하는 중…');
-            try {
-                const formData = new FormData(deleteForm);
-                formData.set('admin_key', key);
-                const resp = await fetch(deleteForm.action, {
-                    method: 'POST',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                    body: formData,
-                });
-                const body = await resp.json();
-                if (!resp.ok || !body.success) {
-                    throw new Error(body.message || '삭제 중 오류가 발생했습니다.');
-                }
-                showToast(body.message || '선택한 배가 삭제되었습니다.');
-                setTimeout(() => { window.location.reload(); }, 1000);
-            } catch (err) {
-                hidePageLoading();
-                await appAlert(err.message || '삭제 중 오류가 발생했습니다.');
-                deleteButton.disabled = false;
-            }
-        });
-    }
-
-    // 선택 닫기(해제) 버튼 (플로팅 선택바)
-    const clearSelectionBtn = document.getElementById('clear-selection');
-    if (clearSelectionBtn) {
-        clearSelectionBtn.addEventListener('click', function() {
-            document.querySelectorAll('.row-check').forEach(c => c.checked = false);
-            const selectAllCheckbox = document.getElementById('select-all');
-            if (selectAllCheckbox) selectAllCheckbox.checked = false;
-            updateSelectionUI();
-        });
-    }
-
-    // 업로드 버튼
-    const uploadBtn = document.getElementById('upload-btn');
-    const excelUploadInput = document.getElementById('excel-upload-input');
-
-    if (uploadBtn && excelUploadInput) {
-        uploadBtn.addEventListener('click', () => {
-            excelUploadInput.click();
-        });
-
-        excelUploadInput.addEventListener('change', handleFileUpload);
-    }
-
-    // 더보기(엑셀 내려받기·올리기). 고르거나, 바깥을 누르거나, Esc 를 누르면 닫힌다.
-    const moreBtn = document.getElementById('more-btn');
-    const morePanel = document.getElementById('more-panel');
-    if (moreBtn && morePanel) {
-        const setMore = (open) => {
-            morePanel.hidden = !open;
-            moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        };
-        moreBtn.addEventListener('click', () => setMore(morePanel.hidden));
-        morePanel.addEventListener('click', (e) => { if (e.target.closest('.more-item')) setMore(false); });
-        document.addEventListener('click', (e) => { if (!e.target.closest('.more-menu')) setMore(false); });
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !morePanel.hidden) { setMore(false); moreBtn.focus(); }
-        });
-    }
-}
-
 // 등록 모달 초기화
 function initializeRegisterModal() {
     // Overlay/Panel
@@ -1394,12 +664,12 @@ function initializeRegisterModal() {
     function setModalMode(mode) {
         isEditMode = (mode === 'edit');
         if (isEditMode) {
-            modalTitle.textContent = '선박 정보 수정';
-            submitBtn.textContent = '수정하기';
+            modalTitle.textContent = '배 정보 수정';
+            submitBtn.textContent = '저장';
             registerForm.action = '/edit/' + (boatIdInput.value || '');
         } else {
-            modalTitle.textContent = '선박 정보 등록';
-            submitBtn.textContent = '등록하기';
+            modalTitle.textContent = '배 등록';
+            submitBtn.textContent = '등록';
             registerForm.action = '{{ url_for("views.register") }}';
             boatIdInput.value = '';
         }
@@ -1463,9 +733,8 @@ function initializeRegisterModal() {
     const mapping = {{ city_port_map|tojson }};
 
     // 도시 옵션 채우기 (정의된 순서대로)
-    const cityOrder = ['인천', '안산', '화성', '평택', '당진', '서산', '태안', '보령', '군산', '격포', '여수', '고흥'];
     if (citySelect && mapping) {
-        const orderedCities = cityOrder.filter(c => mapping[c]);
+        const orderedCities = REGION_ORDER.concat(Object.keys(mapping).filter(c => !REGION_ORDER.includes(c)));
         citySelect.innerHTML = '<option value="">지역을 선택하세요</option>' +
             orderedCities.map(c=>`<option value="${c}">${c}</option>`).join('');
     }
@@ -1561,7 +830,7 @@ function initializeRegisterModal() {
             if (!resp.ok || !body.success) {
                 throw new Error(body.message || (isEditMode ? '수정 중 오류가 발생했습니다.' : '등록 중 오류가 발생했습니다.'));
             }
-            showToast(body.message || (isEditMode ? '선박 정보가 수정되었습니다.' : '신규 배가 등록이 성공하였습니다.'));
+            showToast(body.message || '저장했어요.', { type: 'success' });
             closeModal();
             // 오버레이는 그대로 유지한 채 새로고침한다 - 여기서 끄면 reload() 가
             // 실제로 일어나기 전 잠깐 다시 "아무 반응 없는" 화면으로 보인다.
@@ -1604,93 +873,6 @@ function initializeRegisterModal() {
         openModal();
     };
 }
-
-// Toast 메시지 표시
-function showToast(message){
-    let toast = document.getElementById('global-toast');
-    if (!toast){
-        toast = document.createElement('div');
-        toast.id = 'global-toast';
-        toast.className = 'toast';
-        document.body.appendChild(toast);
-    }
-    toast.textContent = message;
-    toast.classList.add('show');
-    setTimeout(()=>{ toast.classList.remove('show'); }, 3000);
-}
-
-// 파일 업로드 처리
-async function handleFileUpload(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    // 엑셀 업로드는 여러 배를 한 번에 등록/수정할 수 있어 등록/삭제와 같은
-    // 위험도로 보고 확인 문자를 받는다.
-    const key = await verifyAdminKey('엑셀 업로드를 위해 확인 문자를 입력하세요.');
-    if (!key) { event.target.value = ''; return; }
-
-    const formData = new FormData();
-    formData.append('excel_file', file);
-    formData.append('admin_key', key);
-
-    const uploadBtn = document.getElementById('upload-btn');
-
-    // 로딩 상태 표시
-    uploadBtn.disabled = true;
-    uploadBtn.innerHTML = `
-        <svg class="icon animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-        </svg>
-        업로드 중...
-    `;
-    showPageLoading('업로드하는 중…');
-
-    fetch("{{ url_for('views.upload_excel') }}", {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(async (data) => {
-        if (data.success) {
-            showToast(data.message || '파일이 성공적으로 업로드되었습니다.');
-            setTimeout(() => { window.location.reload(); }, 1000);
-        } else {
-            hidePageLoading();
-            await appAlert('업로드 실패: ' + (data.message || '알 수 없는 오류가 발생했습니다.'));
-        }
-    })
-    .catch(async (error) => {
-        hidePageLoading();
-        console.error('오류:', error);
-        await appAlert('업로드 중 오류가 발생했습니다.');
-    })
-    .finally(() => {
-        // 버튼 상태 복원
-        uploadBtn.disabled = false;
-        uploadBtn.innerHTML = `
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="17,8 12,3 7,8"/>
-                <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-            엑셀 업로드
-        `;
-        event.target.value = '';
-    });
-}
-
-// CSS 애니메이션 추가
-const spinStyle = document.createElement('style');
-spinStyle.textContent = `
-    @keyframes spin {
-        from { transform: rotate(0deg); }
-        to { transform: rotate(360deg); }
-    }
-    .animate-spin {
-        animation: spin 1s linear infinite;
-    }
-`;
-document.head.appendChild(spinStyle);
 
 // GNB "알림" 옆(상단 헤더 + 모바일 하단 탭바 둘 다) 등록된 감시 개수 배지.
 // 좁은 화면에서는 상단 header-nav 자체가 숨고 하단 탭바만 보이므로

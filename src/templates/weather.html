@@ -3,29 +3,13 @@
 <script>if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('is-embed');</script>
 <div class="app-shell weather-shell">
 
-  <!-- 상단 스티키 헤더 (index.html/status.html 과 동일 패턴) -->
-  <header class="app-header">
-    <div class="app-header-inner">
-      <a href="{{ url_for('views.index') }}" class="brand">
-        <div class="brand-logo">🛥️</div>
-        <div class="brand-text">
-          <div class="brand-title">AFT 배 자리 있냐?</div>
-          <div class="brand-sub">원하는 배 자리, 빠르게 확인</div>
-        </div>
-      </a>
-      <div class="header-spacer"></div>
-      <div class="aux-links">
-        {% include '_admin_link.html' %}
-      </div>
-      {% with nav_kind = 'top' %}{% include '_site_nav.html' %}{% endwith %}
-    </div>
-  </header>
+  {% include '_site_header.html' %}
 
   <main class="app-main">
     <div class="page-title-row">
       <div>
-        <h1 class="page-title">🌊 바다 항구 날씨 조회</h1>
-        <p class="page-subtitle">지역과 항구, 날짜를 고르면 바다타임 물때/날씨 정보를 보여줍니다</p>
+        <h1 class="page-title">바다 날씨와 물때</h1>
+        <p class="page-subtitle">지역과 항구, 날짜를 고르면 바다타임의 물때와 날씨를 보여드려요</p>
       </div>
     </div>
 
@@ -56,8 +40,7 @@
                있다"). 값 저장은 그대로 hidden #date에 YYYY-MM-DD. -->
           <div class="date-picker-wrap">
             <button type="button" id="date-btn" class="date-btn" aria-expanded="false" aria-haspopup="true">
-              <span class="date-btn-icon">📅</span>
-              <span id="date-btn-label">날짜 선택</span>
+                            <span id="date-btn-label">날짜 선택</span>
               <span class="date-btn-caret">⌄</span>
             </button>
             <div id="cal-popover" class="cal-popover" style="display:none;" role="dialog" aria-label="날짜 선택 달력">
@@ -85,7 +68,7 @@
           <input type="hidden" id="date" />
         </div>
         <div class="weather-field weather-field-btn">
-          <button type="submit" id="tide-submit-btn" class="btn-search" disabled>🔍 조회</button>
+          <button type="submit" id="tide-submit-btn" class="btn-search" disabled>조회</button>
         </div>
       </form>
       <p class="weather-note is-loading" id="weather-load-note"><span class="weather-load-spinner"></span> 항구 목록을 불러오는 중…</p>
@@ -108,7 +91,7 @@
 
     <!-- 바다낚시지수(KHOA). 오늘부터 +5일만 예보되므로 대부분은 '범위 밖' 안내가 뜬다. -->
     <div id="fishing-index-wrap" class="filter-card fishing-card" style="display:none;">
-      <div class="filter-card-title">🎣 바다낚시지수</div>
+      <div class="filter-card-title">바다낚시지수</div>
       <div id="fishing-index-body"><div class="fishing-empty">조회 중…</div></div>
     </div>
   </main>
@@ -119,75 +102,15 @@
 
 {% include '_dropdown.html' %}
 <style>
-:root {
-  --ink: oklch(0.24 0.02 255);
-  --ink-soft: oklch(0.45 0.02 255);
-  --ink-softer: oklch(0.5 0.016 255);
-  --line: oklch(0.92 0.008 250);
-  --line-soft: oklch(0.94 0.006 250);
-  --bg-soft: oklch(0.965 0.006 250);
-  --accent: oklch(0.55 0.14 245);
-  --accent-2: oklch(0.46 0.13 225);
-}
-
 .app-shell.weather-shell {
   min-height: 100vh;
   padding-bottom: 40px;
-  background:
-    radial-gradient(1200px 600px at 50% -280px, oklch(0.93 0.04 245), transparent 70%),
-    oklch(0.975 0.006 250);
+  background: #fff;
 }
-
-/* 헤더 (다른 화면과 동일 패턴 - 화면마다 독립된 style 블록이라 복제한다) */
-.app-header {
-  position: sticky; top: 0; z-index: 40; backdrop-filter: blur(18px);
-  background: oklch(0.99 0.004 250 / 0.82); border-bottom: 1px solid var(--line);
-}
-.app-header-inner {
-  max-width: 1300px; margin: 0 auto; padding: 12px clamp(14px, 3vw, 28px);
-  display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
-}
-.brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 170px; text-decoration: none; }
-.brand-logo {
-  width: 38px; height: 38px; border-radius: 13px; flex: none;
-  background: linear-gradient(145deg, oklch(0.58 0.15 245), oklch(0.5 0.13 215));
-  display: grid; place-items: center; color: #fff; font-size: 19px; line-height: 1;
-  box-shadow: 0 6px 16px oklch(0.55 0.14 245 / 0.35);
-}
-.brand-text { min-width: 0; }
-.brand-title { font-size: 15px; font-weight: 750; letter-spacing: -0.4px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.header-spacer { flex: 1 1 0; min-width: 0; }
-.aux-links { display: flex; align-items: center; gap: 6px; flex: none; }
-.aux-links a {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
-  border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap;
-  background: oklch(0.95 0.03 245); color: oklch(0.4 0.13 245); transition: all 0.15s;
-}
-.aux-links a:hover { background: oklch(0.91 0.05 245); color: oklch(0.34 0.14 245); }
-.header-nav { display: flex; gap: 4px; padding: 4px; background: oklch(0.94 0.008 250); border-radius: 13px; flex: none; }
-.header-nav-btn {
-  height: 34px; padding: 0 15px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700;
-  white-space: nowrap; display: flex; align-items: center; color: var(--ink-soft); background: transparent; text-decoration: none;
-}
-.header-nav-btn.active { background: #fff; color: oklch(0.3 0.02 255); box-shadow: 0 1px 4px oklch(0.4 0.02 250 / 0.14); }
-.header-nav-btn:hover { color: var(--accent); }
-.nav-watch-badge { margin-left: 3px; font-weight: 800; color: oklch(0.62 0.19 25); }
-/* 배지 값이 오기 전(서비스워커 준비 + 구독 조회 + API 호출, 비동기)엔 아무
-   표시가 없다가 갑자기 숫자가 튀어나와 "로딩 중인지 안 느껴진다"는 피드백을
-   받았다 - 첫 시도(5px 반투명 점)는 너무 작고 흐려서 "거의 안 보인다"는
-   피드백을 다시 받았다. watches.html의 .mini-spinner/.btn-inline-spinner와
-   같은 확실히 눈에 띄는 회전 스피너로 바꾼다. */
-.nav-watch-badge.is-loading {
-  display: inline-block; width: 11px; height: 11px; margin-left: 6px; vertical-align: -1px;
-  border: 2px solid oklch(0.85 0.01 250); border-top-color: oklch(0.62 0.19 25);
-  border-radius: 50%; animation: navWatchSpin 0.7s linear infinite;
-}
-@keyframes navWatchSpin { to { transform: rotate(360deg); } }
 
 /* 메인 */
-.app-main { max-width: 1300px; margin: 0 auto; padding: clamp(16px, 3vw, 30px) clamp(14px, 3vw, 28px) 110px; }
-.page-title { margin: 0; font-size: clamp(22px, 4.4vw, 30px); font-weight: 800; letter-spacing: -1.1px; color: var(--ink); }
+.app-main { max-width: 1180px; margin: 0 auto; padding: clamp(16px, 3vw, 30px) clamp(14px, 3vw, 28px) 110px; }
+.page-title { margin: 0; font-size: clamp(22px, 4.4vw, 30px); font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
 .page-subtitle { margin: 6px 0 18px; font-size: 13.5px; color: var(--ink-soft); }
 .page-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 
@@ -215,8 +138,8 @@ input.weather-select { background-image: none; }
 .is-embed .app-main { padding-top: 14px; padding-bottom: 24px; }
 .btn-search {
   height: 46px; padding: 0 22px; border-radius: 14px; border: none; cursor: pointer;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225)); color: #fff;
-  font-size: 14px; font-weight: 750; box-shadow: 0 8px 20px oklch(0.55 0.14 245 / 0.3); white-space: nowrap;
+  background: var(--ac); color: #fff;
+  font-size: 14px; font-weight: 750; white-space: nowrap;
 }
 .btn-search:hover { filter: brightness(1.04); }
 .weather-note { margin: 12px 0 0; font-size: 12px; color: var(--ink-softer); display: flex; align-items: center; gap: 7px; }
@@ -234,12 +157,12 @@ input.weather-select { background-image: none; }
   display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 16px; width: 100%; box-sizing: border-box;
   border-radius: 14px; cursor: pointer; font-size: 14.5px; font-weight: 700; letter-spacing: -0.3px;
   white-space: nowrap; border: 1px solid var(--line); background: #fff; color: oklch(0.28 0.02 255);
-  box-shadow: 0 2px 8px oklch(0.5 0.02 250 / 0.05); transition: all 0.18s ease;
+  transition: all 0.18s ease;
 }
 .date-btn.is-open {
   border-color: transparent; color: #fff;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
-  box-shadow: 0 8px 20px oklch(0.55 0.14 245 / 0.3);
+  background: var(--ac);
+ 
 }
 .date-btn-icon { font-size: 16px; line-height: 1; }
 .date-btn-caret { margin-left: auto; font-size: 13px; line-height: 1; opacity: 0.6; transition: transform 0.2s ease; }
@@ -282,8 +205,8 @@ input.weather-select { background-image: none; }
 }
 .cal-day.cal-day-selected {
   font-weight: 780; border-color: transparent; color: #fff;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
-  box-shadow: 0 6px 14px oklch(0.55 0.14 245 / 0.32);
+  background: var(--ac);
+ 
 }
 
 .cal-popover-foot { display: flex; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
@@ -293,18 +216,18 @@ input.weather-select { background-image: none; }
 }
 .cal-foot-btn-primary {
   border: none; color: #fff; font-weight: 740;
-  background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225));
+  background: var(--ac);
 }
 
 /* 결과 패널 - status.html 예약현황 화면의 날씨/물때 팝업과 동일하게, 왼쪽 표
    없이 바다타임 그래프가 패널 전체 폭을 쓴다(사용자 요청: "하단 날씨는
    예약현황 조회 날씨/조류 눌렀을때 나오는 정보랑 같다"). */
 .weather-result {
-  max-width: 1300px; margin: 0 auto 16px; border-radius: 18px; overflow: hidden;
+  max-width: 1180px; margin: 0 auto 16px; border-radius: 18px; overflow: hidden;
   box-shadow: 0 4px 18px oklch(0.2 0.02 255 / 0.08); border: 1px solid var(--line);
 }
 .weather-result-header {
-  background: linear-gradient(135deg, #06b6d4 0%, #0e7490 100%); color: #fff; padding: 16px 20px;
+  background: var(--ink); color: #fff; padding: 16px 20px;
 }
 .weather-result-header h2 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -0.3px; }
 .weather-result-header p { margin: 4px 0 0; font-size: 12px; opacity: 0.85; word-break: break-all; }
@@ -324,7 +247,7 @@ input.weather-select { background-image: none; }
 
 .tide-hero {
   position: relative; overflow: hidden; border-radius: 18px; padding: 17px 18px; color: #fff;
-  background: linear-gradient(150deg, oklch(0.4 0.1 245), oklch(0.29 0.07 240)); box-shadow: 0 8px 22px oklch(0.4 0.1 245 / 0.22);
+  background: var(--ink);
 }
 .tide-hero-glow {
   position: absolute; top: -30px; right: -24px; width: 140px; height: 140px; border-radius: 99px;
@@ -489,8 +412,6 @@ input.weather-select { background-image: none; }
 .fishing-detail { color: var(--ink-soft); font-size: 12px; }
 
 @media (max-width: 768px) {
-  .header-nav { display: none; }
-  .aux-links { order: 2; }
   .weather-form-grid { flex-direction: column; align-items: stretch; }
   .weather-field { flex: 1 1 auto; }
 }
