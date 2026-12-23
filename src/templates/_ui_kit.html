@@ -1,4 +1,4 @@
-{# 배 목록(index)과 예약현황(status)이 같이 쓰는 화면 부품: 버튼·머리글·해안 지도·아래에서 올라오는 시트.
+{# 공개 화면 4개가 같이 쓰는 화면 부품: 버튼·머리글·해안 지도·달력·어종 표시·아래에서 올라오는 시트.
    색은 base_design.html 의 :root 토큰만 쓴다. 해안선 그림은 /img/coast.svg. #}
 <style>
 .ui { font: 16px/1.4 Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-variant-numeric: tabular-nums; color: var(--ink); background: #fff; min-height: 100dvh; word-break: keep-all; -webkit-tap-highlight-color: transparent; }
@@ -29,16 +29,37 @@ a.sec:hover { color: var(--ink); }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chips > button { flex: none; min-height: 44px; padding: 0 15px; border-radius: 14px; font-size: 15px; font-weight: 500; box-shadow: inset 0 0 0 1px #d9dfe7; }
-.chips > button[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: none; }
+.chips > button[aria-pressed=true] { background: var(--ac); color: #fff; box-shadow: none; }
 /* 해안 지도 */
 .map { position: relative; width: 100%; overflow: hidden; background: var(--sea); }
 .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map text { font-size: 13px; font-weight: 600; fill: #3f7199; }
+.map text { font-size: 13px; font-weight: 700; fill: #14598c; }
 .pin { position: absolute; height: 44px; transform: translateY(-50%); display: flex; align-items: center; }
 .pin.l { right: 74.5%; } .pin.r { left: 55%; } .pin.c { transform: translate(-50%, -50%); }
 .pin span { display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px; border-radius: 12px; background: #fff; font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; box-shadow: 0 2px 8px #1d446626; transition: background .15s, color .15s; }
-.pin small { font-size: 14px; font-weight: 500; color: var(--ac); }
-.pin[aria-pressed=true] span { background: var(--ac); color: #fff; } .pin[aria-pressed=true] small { color: #fff; }
+.pin span { padding-right: 7px; }
+.pin small { min-width: 22px; padding: 1px 6px; border-radius: 8px; background: var(--ac-soft); font-size: 14px; font-weight: 700; color: var(--ac-deep); text-align: center; }
+.pin.south small { background: var(--teal-soft); color: var(--teal-deep); }
+.pin[aria-pressed=true] span { background: var(--ac); color: #fff; } .pin[aria-pressed=true] small { background: #ffffff33; color: #fff; }
+.pin.south[aria-pressed=true] span { background: var(--teal-deep); }
+/* 넓은 화면에서 왼쪽에 크게 붙는 지도 칸. 지도 비율(390x431)이 화면 높이를 넘지 않는 폭까지만 키운다. */
+@media (min-width: 900px) {
+  .split { --side: min(47vw, 680px, calc((100dvh - 180px) * .9)); max-width: 1440px; margin: 0 auto; padding: 28px; display: grid; grid-template-columns: max(400px, var(--side)) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+  .split .map { border-radius: 26px; }
+}
+@media (min-width: 700px) and (max-width: 899px) { .map { max-width: 600px; margin: 0 auto; border-radius: 26px; } }
+@media (min-width: 1200px) { .pin span { height: 40px; font-size: 17px; border-radius: 14px; } .pin small { font-size: 15px; } }
+/* 어종. 색은 UI.SPECIES 가 어종마다 하나씩 정해 준다. */
+.fish { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 9px; border-radius: 9px; background: var(--fb, #e9edf2); color: var(--ff, #46515e); font-size: 15px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.fishes { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+/* 달력 */
+.cm { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; } .cm b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.cm button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; } .cm button:disabled { color: #c3cad4; cursor: default; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; row-gap: 2px; } .cal > span { font-size: 13px; color: var(--sub); padding: 4px 0 6px; }
+.cal button { height: 54px; border-radius: 16px; text-align: center; font-size: 17px; font-weight: 600; line-height: 1.2; } .cal small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
+.cal .sun { color: var(--hot); } .cal .satd { color: var(--ac-deep); } .cal button:disabled { color: #a3acb8; font-weight: 400; cursor: default; } .cal button:disabled small { visibility: hidden; }
+.cal [aria-pressed=true] { background: var(--ac); } .cal [aria-pressed=true], .cal [aria-pressed=true] small { color: #fff; }
+.note { margin: 12px 4px 0; font-size: 14px; color: var(--sub); }
 /* 시트: 휴대폰은 아래에서, 넓은 화면은 가운데에 뜬다 */
 .sheet-dim { position: fixed; inset: 0; z-index: 90; background: #0f172a73; opacity: 0; pointer-events: none; transition: opacity .25s; }
 .sheet { position: fixed; z-index: 91; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); max-height: calc(100dvh - 48px); overflow: auto; overscroll-behavior: contain; background: #fff; border-radius: 28px; padding: 22px 18px 18px; transform: translateY(105%); visibility: hidden; transition: transform .34s cubic-bezier(.2,.85,.2,1), opacity .2s, visibility .34s; }
@@ -76,6 +97,9 @@ const UI = (function () {
     ok: '<path d="M6 12.5l4 4 8-8.5"/>', right: '<path d="M9 5l7 7-7 7"/>', left: '<path d="M15 5l-7 7 7 7"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
     cal: '<rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
+    wind: '<path d="M4 9h10a3 3 0 10-3-3M4 13h14a3 3 0 11-3 3M4 17h6"/>', wave: '<path d="M3 10c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
+    temp: '<path d="M10 14V6a2 2 0 114 0v8a4 4 0 11-4 0z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>', moon: '<path d="M19 14.5A7.5 7.5 0 019.5 5a7.5 7.5 0 109.5 9.5z"/>',
+    pin: '<path d="M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
     bell: '<path d="M6 10a6 6 0 0112 0c0 5 2 6 2 7H4c0-1 2-2 2-7z"/><path d="M10 20h4"/>',
   };
   const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
@@ -111,15 +135,72 @@ const UI = (function () {
   function map(regions, isOn, up = 0, down = 0) {
     const H = 352 + up + down, list = regions.filter(r => PT[r.name]);
     const marks = list.map(r => {
-      const [x, y, side, ly, lx] = PT[r.name], on = isOn(r.name), color = on ? '#0b62f0' : '#6f8296';
+      const [x, y, side, ly, lx] = PT[r.name], on = isOn(r.name), color = on ? (SOUTH.includes(r.name) ? '#08706a' : '#0b62f0') : '#4f7391';
       const end = side === 'l' ? 98 : side === 'r' ? 216 : lx;
       return `<path d="M${x} ${y}L${end} ${side === 'c' ? ly - 14 : ly}" stroke="${color}"/><circle cx="${x}" cy="${y}" r="${on ? 5 : 3.6}" fill="${color}" stroke="#fff" stroke-width="1.6"/>`;
     }).join('');
     const pins = list.map(r => {
       const p = PT[r.name];
-      return `<button type="button" class="pin ${p[2]}" style="top:${(p[3] + up) / H * 100}%${p[2] === 'c' ? `;left:${p[4] / 3.9}%` : ''}" data-region="${esc(r.name)}" aria-pressed="${isOn(r.name)}" aria-label="${esc(r.name)} ${r.count}척"><span>${esc(r.name)}<small>${r.count}</small></span></button>`;
+      return `<button type="button" class="pin ${p[2]}${SOUTH.includes(r.name) ? ' south' : ''}" style="top:${(p[3] + up) / H * 100}%${p[2] === 'c' ? `;left:${p[4] / 3.9}%` : ''}" data-region="${esc(r.name)}" aria-pressed="${isOn(r.name)}" aria-label="${esc(r.name)} ${r.count}${r.unit || '척'}"><span>${esc(r.name)}<small>${r.count}</small></span></button>`;
     }).join('');
     return `<div class="map" style="aspect-ratio:390/${H}"><svg viewBox="0 ${-up} 390 ${H}" aria-hidden="true"><image href="/img/coast.svg" x="-27" y="-90" width="517" height="450"/>${marks}<text x="22" y="262">서해</text><text x="346" y="312">남해</text></svg>${pins}</div>`;
+  }
+
+  /* 어종. 예약 사이트가 적은 글("먼바다 쭈갑", "열기,볼락,붉바리")에서 아는 어종을 찾아 색 표시로 바꾼다.
+     [열쇠, 이름, 찾는 말, 바탕색, 글자색]. '쭈갑'처럼 줄여 쓴 말은 주꾸미와 갑오징어 둘 다로 본다. */
+  const SPECIES = [
+    ['webfoot_octopus', '주꾸미', /[주쭈쮸]꾸미|쭈갑|갑쭈|쭈,갑|쭈\/갑/, '#ffe6d6', '#ab3a06'], ['cuttlefish', '갑오징어', /갑오징어|쭈갑|갑쭈|쭈,갑|쭈\/갑/, '#ebe2ff', '#6330c4'],
+    ['octopus', '문어', /문어/, '#ffdfe2', '#b81a34'], ['bigfin_squid', '무늬오징어', /무늬/, '#f4e0fb', '#85289f'],
+    ['mitra_squid', '한치', /한치/, '#e6e4fd', '#4c40ab'], ['rockfish', '우럭', /우럭|조피볼락/, '#dbe4ee', '#2c435e'],
+    ['flounder', '광어', /광어|넙치/, '#f8e8c4', '#735000'], ['seabass', '농어', /농어/, '#d3f1f4', '#0a5f6b'],
+    ['red_seabream', '참돔', /참돔/, '#ffdfee', '#ad1861'], ['black_seabream', '감성돔', /감성돔/, '#dfe2fa', '#373f99'],
+    ['white_croaker', '백조기', /백조기|보구치/, '#fcefb9', '#6d5100'], ['croaker', '민어', /민어/, '#e2f1d0', '#3f6414'],
+    ['hairtail', '갈치', /갈치/, '#d9e7ff', '#1b4bb0'], ['cod', '대구', /대구/, '#ddeee4', '#235c45'],
+    ['red_rockfish', '열기', /열기|불볼락/, '#ffdcd2', '#a92b10'], ['black_rockfish', '볼락', /(^|[^피불])볼락/, '#ffe9c9', '#874000'],
+    ['grouper', '붉바리', /붉바리/, '#ffe0e8', '#a81d49'], ['scorpionfish', '쏨뱅이', /쏨뱅이/, '#f6e2d3', '#7b4015'],
+    ['amberjack', '방어', /방어|부시리/, '#d0f2e2', '#0b603d'], ['mackerel', '삼치', /삼치/, '#d8ebf8', '#1c5881'],
+    ['flatfish', '가자미', /가자미|도다리/, '#efe6d6', '#61492a'],
+  ].map(([key, label, re, back, fore]) => ({ key, label, back, fore, test: t => re.test(String(t || '').replace(/\s+/g, '')) }));
+  const speciesOf = text => SPECIES.filter(s => s.test(text));
+  const fishTag = s => `<span class="fish" style="--fb:${s.back};--ff:${s.fore}">${s.label}</span>`;
+  // 아는 어종이 하나도 없으면 사이트에 적힌 글을 그대로 보여준다("먼바다외수질")
+  function fishTags(text, max = 9) {
+    const list = speciesOf(text);
+    if (!list.length) return text ? `<span class="fish">${esc(text.length > 14 ? text.slice(0, 13) + '…' : text)}</span>` : '';
+    return list.slice(0, max).map(fishTag).join('') + (list.length > max ? `<span class="fish">+${list.length - max}</span>` : '');
+  }
+
+  /* 달력 시트. o: { value, min, max, holidays, onPick(날짜), ym(처음 보일 달) } */
+  function calendar(o) {
+    const min = o.min || '0000', max = o.max || '9999', ym = o.ym || o.value.slice(0, 7);
+    const [y, m] = ym.split('-').map(Number), count = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay();
+    const move = n => iso(new Date(y, m - 1 + n, 1)).slice(0, 7);
+    const days = Array.from({ length: count }, (_, i) => {
+      const s = `${ym}-${pad(i + 1)}`, w = (lead + i) % 7, hol = (o.holidays || {})[s], tide = mulddae(s, '인천');
+      return `<button type="button" data-day="${s}" class="${w === 0 || hol ? 'sun' : w === 6 ? 'satd' : ''}" aria-pressed="${s === o.value}" aria-label="${dateLabel(s, true)}${hol ? ' ' + esc(hol) : ''} ${tide}"${s < min || s > max ? ' disabled' : ''}>${i + 1}<small>${tide || '&nbsp;'}</small></button>`;
+    }).join('');
+    const el = sheet(head('날짜 고르기') +
+      `<div class="cm"><button type="button" data-move="${move(-1)}" aria-label="이전 달"${ym <= min.slice(0, 7) ? ' disabled' : ''}>${icon('left')}</button><b aria-live="polite">${y}년 ${m}월</b><button type="button" data-move="${move(1)}" aria-label="다음 달"${ym >= max.slice(0, 7) ? ' disabled' : ''}>${icon('right')}</button></div>` +
+      `<div class="cal">${[...W].map(w => `<span>${w}</span>`).join('')}${'<i></i>'.repeat(lead)}${days}</div><p class="note">달력의 물때는 서해 기준이에요. 남해는 하루씩 달라요.</p>`, { label: '날짜 고르기' });
+    el.onclick = e => {
+      const t = e.target.closest('[data-move],[data-day]');
+      if (!t) return;
+      if (t.dataset.day) { close(); o.onPick(t.dataset.day); return; }
+      const name = t.getAttribute('aria-label');
+      calendar({ ...o, ym: t.dataset.move });
+      const again = el.querySelector(`[aria-label="${name}"]`);
+      if (!again.disabled) again.focus();
+    };
+  }
+
+  /* 시각. 서버는 시간대 없는 UTC 로 내려주므로 Z 를 붙여 읽는다. */
+  function ago(at) {
+    if (!at) return '';
+    const min = Math.max(0, Math.round((Date.now() - new Date(/[Zz+]/.test(at) ? at : at + 'Z')) / 60000));
+    if (min < 1) return '조금 전';
+    if (min < 60) return `${min}분 전`;
+    const h = Math.round(min / 60);
+    return h < 24 ? `${h}시간 전` : `${Math.round(h / 24)}일 전`;
   }
 
   /* 시트. 한 번에 하나만 뜬다. 닫힌 뒤 원래 버튼이 다시 그려졌으면 같은 data-* 를 가진 버튼으로 돌아간다. */
@@ -155,6 +236,6 @@ const UI = (function () {
   const head = (title, sub) => `<div class="sh"><div><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="ib" data-close aria-label="닫기">${icon('x')}</button></div>`;
   document.addEventListener('click', e => { if (e.target.closest('#ui-sheet-root [data-close]')) close(); });
 
-  return { esc, icon, pad, iso, day, plus, dateLabel, mulddae, map, offMap, sheet, close, head, isOpen: () => !!release };
+  return { esc, icon, pad, iso, day, plus, dateLabel, mulddae, isSouth: r => SOUTH.includes(r), map, offMap, SPECIES, speciesOf, fishTag, fishTags, calendar, ago, sheet, close, head, isOpen: () => !!release };
 })();
 </script>

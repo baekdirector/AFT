@@ -1,0 +1,126 @@
+{# 하루 물때·날씨 보기. 날씨 화면(/weather)과 예약현황의 "이날 날씨"가 같은 것을 쓴다.
+   Tide.day(/api/tide 의 data, {date, region}) 가 HTML 을, Tide.wire(칸) 가 지도 탭·곡선 다시 그리기를 맡는다. #}
+<style>
+.td { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.td-hero { border-radius: 24px; background: var(--grad); color: #fff; padding: 20px; }
+.td-top { display: flex; align-items: center; gap: 14px; } .td-top svg { width: 58px; height: 58px; flex: none; }
+.td-top b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; } .td-top small { font-size: 15px; }
+.td-ok { margin-left: auto; align-self: flex-start; padding: 6px 12px; border-radius: 12px; background: #fff; font-size: 15px; font-weight: 700; white-space: nowrap; color: #08663f; }
+.td-ok.warn { color: #8a4b00; background: #fff0cf; } .td-ok.bad { color: #fff; background: #c9241f; }
+.td-flow { margin-top: 18px; display: flex; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; }
+.td-bar { height: 10px; border-radius: 10px; background: #ffffff38; margin-top: 8px; overflow: hidden; } .td-bar i { display: block; height: 100%; border-radius: 10px; background: #fff; }
+.td-num { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.td-num div { padding: 11px 12px; border-radius: 16px; background: #ffffff24; } .td-num small { display: flex; align-items: center; gap: 4px; font-size: 14px; } .td-num small { white-space: nowrap; } .td-num svg.i { width: 17px; height: 17px; }
+.td-num b { font-size: 20px; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; } .td-num b i { font-style: normal; font-size: 14px; font-weight: 500; margin-left: 2px; }
+.td-card { border-radius: 24px; padding: 18px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.td-card h3 { margin: 0 0 12px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; display: flex; align-items: baseline; gap: 8px; } .td-card h3 small { font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
+.td-ev { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.td-ev div { border-radius: 16px; padding: 11px 13px; background: #e6f0ff; } .td-ev .hi { background: #ffe9e5; }
+.td-ev small { display: block; font-size: 14px; font-weight: 700; color: #0b4fb8; } .td-ev .hi small { color: #b32b1c; } .td-ev b { font-size: 21px; font-weight: 700; letter-spacing: -.03em; } .td-ev span { display: block; font-size: 14px; color: var(--sub); }
+.td-curve { margin-top: 14px; } .td-curve svg { display: block; } .td-curve text { font-family: inherit; }
+.td-hours { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px; } .td-hours::-webkit-scrollbar { display: none; }
+.td-hours > div { flex: 1 0 74px; padding: 12px 4px; border-radius: 16px; background: var(--soft); text-align: center; font-size: 14px; }
+.td-hours small { display: block; font-size: 14px; color: var(--sub); } .td-hours img { width: 32px; height: 32px; margin: 4px auto; display: block; } .td-hours .tx { min-height: 20px; display: block; }
+.td-hours b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -.03em; margin: 2px 0 4px; }
+.td-wind { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 9px; font-weight: 700; background: #d9f2ec; color: #086353; }
+.td-wind.w2 { background: #fdf0c0; color: #6e5200; } .td-wind.w3 { background: #ffe2c4; color: #934100; } .td-wind.w4 { background: #ffd9d6; color: #ad1f1a; } .td-wind svg { width: 13px; height: 13px; fill: currentColor; }
+.td-hours .wv { display: block; margin-top: 5px; color: #14598c; font-weight: 600; }
+.td-sun { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .td-sun div { border-radius: 16px; padding: 12px 4px; text-align: center; background: #fff1cf; color: #744b00; } .td-sun .m { background: #e8e7fd; color: #443a9c; }
+.td-sun svg.i { width: 22px; height: 22px; } .td-sun small { display: block; font-size: 14px; } .td-sun b { font-size: 17px; font-weight: 700; color: var(--ink); }
+.td-map { height: clamp(260px, 40vh, 420px); border-radius: 18px; overflow: hidden; background: var(--sea); } .td-map iframe { width: 100%; height: 100%; border: 0; display: block; }
+.td-card .chips { margin-bottom: 12px; }
+.td-src { margin: 2px 4px 0; font-size: 14px; color: var(--sub); } .td-src a, .td-card .lnk { color: var(--ac-deep); }
+@media (max-width: 480px) { .td-num svg.i { display: none; } }
+@media (max-width: 380px) { .td-num b { font-size: 18px; } .td-num div { padding: 10px 9px; } }
+</style>
+<script>
+const Tide = (function () {
+  const esc = UI.esc, num = s => { const m = /-?\d+(\.\d+)?/.exec(s || ''); return m ? parseFloat(m[0]) : null; };
+  const DEG = { 북: 180, 북동: 225, 동: 270, 남동: 315, 남: 0, 남서: 45, 서: 90, 북서: 135 };
+  const ARROW = '<path d="M12 3l6 17-6-4-6 4z"/>';
+  let last = null;                     // 화면 폭이 바뀌면 곡선만 다시 그린다
+
+  // 물흐름(%) 설명. '사리', '조금'은 물때 이름이기도 해서 여기서는 쓰지 않는다
+  const flowOf = p => p >= 85 ? '조류가 가장 세고 입질 시간이 짧아요' : p >= 45 ? '무난하게 낚시할 수 있는 물살이에요' : '물이 거의 흐르지 않아요';
+
+  // 달 모양. 음력 날짜로 밝은 쪽을 그린다.
+  function moon(lunarDay) {
+    const p = ((lunarDay || 1) - 1) / 29.53, k = Math.cos(2 * Math.PI * p), wax = p < .5, R = 24;
+    const lit = `M30 ${30 - R}A${R} ${R} 0 0 ${wax ? 1 : 0} 30 ${30 + R}A${Math.abs(k) * R} ${R} 0 0 ${(k > 0) === wax ? 0 : 1} 30 ${30 - R}`;
+    return `<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="${R}" fill="#ffffff2e"/><path d="${lit}" fill="#fff3c4"/></svg>`;
+  }
+
+  function curve(data, width) {
+    const ev = (data.tide_events || []).filter(e => e.mins != null && e.level != null).sort((a, b) => a.mins - b.mins);
+    if (ev.length < 2) return '';
+    const W = Math.max(240, Math.round(width)), H = 190, top = 34, bot = H - 58, x = t => 4 + t / 1440 * (W - 8);
+    const ends = (e, f) => e.level + (e.type === 'high' ? -1 : 1) * Math.abs(e.delta || 0) * f;
+    const pts = [{ t: 0, v: ends(ev[0], .55) }, ...ev.map(e => ({ t: e.mins, v: e.level })), { t: 1440, v: ends(ev[ev.length - 1], .5) }];
+    const lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v)), y = v => bot - (v - lo) / ((hi - lo) || 1) * (bot - top);
+    let line = '';
+    for (let t = 0; t <= 1440; t += 20) {
+      let i = 0;
+      while (i < pts.length - 2 && pts[i + 1].t < t) i++;
+      const a = pts[i], b = pts[i + 1], q = Math.max(0, Math.min(1, (t - a.t) / ((b.t - a.t) || 1)));
+      line += `${t ? 'L' : 'M'}${x(t).toFixed(1)} ${y(a.v + (b.v - a.v) * (1 - Math.cos(q * Math.PI)) / 2).toFixed(1)}`;
+    }
+    const mins = s => { const m = /^(\d+):(\d+)$/.exec((s || '').trim()); return m ? m[1] * 60 + +m[2] : null; };
+    const rise = mins((data.sun_moon || {}).sunrise), set = mins((data.sun_moon || {}).sunset);
+    const night = rise != null && set != null ? `<path d="M${x(0)} 0H${x(rise)}V${H - 24}H${x(0)}zM${x(set)} 0H${x(1440)}V${H - 24}H${x(set)}z" fill="#e9edfb"/>` : '';
+    const dots = ev.map(e => {
+      const px = x(e.mins), py = y(e.level), hiTide = e.type === 'high', at = px < 28 ? 'start' : px > W - 28 ? 'end' : 'middle';
+      return `<circle cx="${px}" cy="${py}" r="5" fill="${hiTide ? '#d93a2b' : '#0b62f0'}" stroke="#fff" stroke-width="2"/><text x="${px}" y="${hiTide ? py - 13 : py + 24}" text-anchor="${at}" font-size="14" font-weight="700" fill="#17202b">${esc(e.time)}</text>`;
+    }).join('');
+    const hours = [0, 6, 12, 18, 24].map(h => `<text x="${x(h * 60)}" y="${H - 5}" text-anchor="${h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}" font-size="13" fill="#5f6b7a">${h}시</text>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="하루 물 높이 곡선(추정)"><defs><linearGradient id="tdFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2b86f5" stop-opacity=".55"/><stop offset="1" stop-color="#2b86f5" stop-opacity=".08"/></linearGradient></defs>${night}<path d="${line}L${x(1440)} ${H - 24}L${x(0)} ${H - 24}Z" fill="url(#tdFill)"/><path d="${line}" fill="none" stroke="#0b62f0" stroke-width="3" stroke-linejoin="round"/>${dots}${hours}</svg>`;
+  }
+
+  const windy = (lat, lon, layer) => `https://embed.windy.com/embed2.html?lat=${lat}&lon=${lon}&detailLat=${lat}&detailLon=${lon}&zoom=9&level=surface&overlay=${layer}&menu=&message=&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=m%2Fs&metricTemp=%C2%B0C&radarRange=-1`;
+
+  // extra: 첫 카드 바로 아래에 끼워 넣을 HTML(날씨 화면의 낚시지수 자리)
+  function day(data, o, extra = '') {
+    const hours = data.hourly || [], events = data.tide_events || [];
+    if (!hours.length && !events.length) return '<div class="empty"><b>날씨와 물때가 없어요</b>다른 날짜나 항구를 골라보세요</div>';
+    const nums = k => hours.map(h => num(h[k])).filter(n => n != null), wave = nums('wave_height'), wind = nums('wind_speed'), temp = nums('temperature');
+    const maxWave = Math.max(0, ...wave), maxWind = Math.max(0, ...wind);
+    const sea = maxWave >= 1.5 || maxWind >= 12 ? ['출조 주의', 'bad'] : maxWave >= 1 || maxWind >= 8 ? ['다소 높음', 'warn'] : ['바다 양호', ''];
+    const m = data.moon_phase || {}, tide = data.mulddae || UI.mulddae(o.date, o.region) || data.tide_label || '-', flow = data.flow_percent, f = flow != null ? flowOf(flow) : null;
+    const stat = (icon, name, value, unit) => `<div><small>${UI.icon(icon)}${name}</small><b>${value}<i>${unit}</i></b></div>`;
+    const sun = data.sun_moon || {};
+    return `<div class="td">
+      <section class="td-hero"><div class="td-top">${moon(m.lunar_day)}<div><b>${esc(tide)}</b><small>${m.lunar_month ? `음력 ${m.lunar_month}월 ${m.lunar_day}일` : ''}</small></div>${hours.length ? `<span class="td-ok ${sea[1]}">${sea[0]}</span>` : ''}</div>
+        ${f ? `<div class="td-flow"><span>${f}</span><span>물살 ${flow}%</span></div><div class="td-bar"><i style="width:${flow}%"></i></div>` : ''}
+        ${hours.length ? `<div class="td-num">${wave.length ? stat('wave', '최대 파고', maxWave.toFixed(1), 'm') : ''}${wind.length ? stat('wind', '최대 바람', maxWind.toFixed(1), 'm/s') : ''}${temp.length ? stat('temp', '기온', `${Math.min(...temp)}~${Math.max(...temp)}`, '°') : ''}</div>` : ''}
+      </section>${extra}
+      ${events.length ? `<section class="td-card"><h3>만조와 간조</h3><div class="td-ev">${events.map(e => `<div class="${e.type === 'high' ? 'hi' : ''}"><small>${e.type === 'high' ? '만조' : '간조'}</small><b>${esc(e.time)}</b><span>${e.level != null ? e.level + 'cm' : ''}${e.delta != null ? ` ${e.delta >= 0 ? '▲' : '▼'}${Math.abs(e.delta)}` : ''}</span></div>`).join('')}</div><div class="td-curve"></div><p class="note">곡선은 만조와 간조 시각으로 그린 추정이에요</p></section>` : ''}
+      ${hours.length ? `<section class="td-card"><h3>시간별 날씨<small>바람 m/s, 파고 m</small></h3><div class="td-hours" tabindex="0" role="group" aria-label="시간별 날씨">${hours.map(h => {
+        const w = num(h.wind_speed), v = num(h.wave_height);
+        return `<div><small>${esc(h.time)}</small>${h.weather_icon_url ? `<img src="${esc(h.weather_icon_url)}" alt="" onerror="this.remove()">` : ''}<span class="tx">${esc(h.weather_text)}</span><b>${esc(h.temperature)}</b>${w != null ? `<span class="td-wind ${w < 4 ? '' : w < 8 ? 'w2' : w < 12 ? 'w3' : 'w4'}" aria-label="${esc(h.wind_dir)}풍 ${w}m/s"><svg viewBox="0 0 24 24" style="transform:rotate(${DEG[h.wind_dir] || 0}deg)" aria-hidden="true">${ARROW}</svg>${w}</span><small>${esc(h.wind_dir)}</small>` : ''}${v != null ? `<span class="wv">파고 ${v}</span>` : ''}${num(h.precipitation) ? `<span class="wv">비 ${esc(h.precipitation)}</span>` : ''}</div>`;
+      }).join('')}</div></section>` : ''}
+      ${sun.sunrise || sun.moonrise ? `<section class="td-card"><h3>해와 달</h3><div class="td-sun">${[['sunrise', '일출', 'sun'], ['sunset', '일몰', 'sun'], ['moonrise', '월출', 'moon'], ['moonset', '월몰', 'moon']].filter(k => sun[k[0]]).map(k => `<div class="${k[2] === 'moon' ? 'm' : ''}">${UI.icon(k[2])}<small>${k[1]}</small><b>${esc(sun[k[0]])}</b></div>`).join('')}</div></section>` : ''}
+      ${data.lat != null && data.lon != null ? `<section class="td-card"><h3>바람 지도<small>현재 예보, 윈디</small></h3><div class="chips" role="group" aria-label="지도 종류">${[['wind', '바람'], ['waves', '파고'], ['rain', '비']].map(([k, t], i) => `<button type="button" data-layer="${k}" aria-pressed="${!i}">${t}</button>`).join('')}</div><div class="td-map"><iframe src="${windy(data.lat, data.lon, 'wind')}" title="윈디 바람 지도" loading="lazy"></iframe></div><a class="lnk" style="display:grid;place-items:center" href="https://www.windy.com/?${data.lat},${data.lon},9" target="_blank" rel="noopener">윈디에서 크게 보기</a></section>` : ''}
+      <p class="td-src">자료: 바다타임${data.source_url ? ` <a href="${esc(data.source_url)}" target="_blank" rel="noopener">원본 보기</a>` : ''}</p></div>`;
+  }
+  function draw() { const el = last && last.box.querySelector('.td-curve'); if (el && el.clientWidth) el.innerHTML = curve(last.data, el.clientWidth); }
+  window.addEventListener('resize', draw);
+  function wire(box, data) {
+    last = { box, data };
+    draw();
+    box.querySelectorAll('[data-layer]').forEach(b => b.addEventListener('click', () => {
+      box.querySelectorAll('[data-layer]').forEach(o => o.setAttribute('aria-pressed', o === b));
+      box.querySelector('.td-map iframe').src = windy(data.lat, data.lon, b.dataset.layer);
+    }));
+  }
+  // 바다타임 값을 가져온다. 못 가져오면 사람이 읽을 이유를 담은 Error 를 던진다.
+  async function load(portId, date, region, port) {
+    let r, body;
+    try {
+      r = await fetch('/api/tide?' + new URLSearchParams({ port_id: portId, date, city: region || '', port: port || '' }));
+      body = await r.json();
+    } catch (e) { throw new Error('연결이 끊겼어요. 다시 시도해주세요'); }
+    if (!r.ok || body.status !== 'success') { console.warn('물때 조회 실패', body); throw new Error('바다타임에서 답을 받지 못했어요. 잠시 후 다시 시도해주세요'); }
+    return body.data;
+  }
+  return { day, wire, load };
+})();
+</script>

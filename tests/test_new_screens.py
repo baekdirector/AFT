@@ -87,3 +87,47 @@ def test_every_known_region_has_a_place_on_the_map(app):
     kit = (TEMPLATES / '_ui_kit.html').read_text(encoding='utf-8')
     for region in StatusPageService.region_order(['인천', '안산', '화성', '평택', '당진', '서산', '태안', '보령', '군산', '격포', '여수', '고흥']):
         assert region in kit
+
+
+def _run_kit(expr):
+    kit = (TEMPLATES / '_ui_kit.html').read_text(encoding='utf-8')
+    script = re.search(r'<script>(.*)</script>', kit, re.S).group(1)
+    run = 'globalThis.document = { addEventListener() {} };' + script + f'\nconsole.log(JSON.stringify({expr}));'
+    done = subprocess.run(['node', '-e', run], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+@pytest.mark.skipif(not shutil.which('node'), reason='node 가 없는 환경')
+def test_species_are_read_from_free_text():
+    """어종 칸은 사이트마다 제멋대로다. 줄임말은 알아듣고, 비슷한 이름은 헷갈리지 않아야 한다."""
+    cases = {
+        '쭈꾸미갑오징어': ['주꾸미', '갑오징어'], '먼바다 쭈갑': ['주꾸미', '갑오징어'], '갑오징어전문출조': ['갑오징어'],
+        '열기,볼락,붉바리,쏨뱅이': ['열기', '볼락', '붉바리', '쏨뱅이'], '조피볼락': ['우럭'], '불볼락': ['열기'],
+        '감성돔': ['감성돔'], '무늬오징어 에깅': ['무늬오징어'], '먼~먼바다외수질': [], '': [],
+    }
+    found = _run_kit(f'{json.dumps(list(cases))}.map(t => UI.speciesOf(t).map(s => s.label))')
+    assert dict(zip(cases, found)) == cases
+
+
+@pytest.mark.skipif(not shutil.which('node'), reason='node 가 없는 환경')
+def test_fish_text_from_sites_is_escaped():
+    assert '<img' not in _run_kit("UI.fishTags('<img src=x>')")
+
+
+def test_watch_list_carries_what_the_alert_rows_show(app):
+    from models import Snapshot, Subscriber, Watch
+    from services.watch_service import serialize_watches
+    with app.app_context():
+        _add(('알림배', '여수', '국동항'))
+        boat, day = Boat.query.filter_by(name='알림배').one(), date(2099, 1, 3)
+        sub = Subscriber(endpoint='https://push.example/rows', p256dh='a', auth='b')
+        db.session.add(sub)
+        db.session.flush()
+        watch = Watch(subscriber_id=sub.id, boat_id=boat.id, ship_name='알림배', target_date=day)
+        db.session.add(watch)
+        db.session.commit()
+        assert [serialize_watches([watch])[0][k] for k in ('fish', 'region', 'port')] == [None, '여수', '국동항']
+        db.session.add(Snapshot(boat_id=boat.id, ship_name='알림배', target_date=day, status='open', available=2, fish='문어'))
+        db.session.commit()
+        assert serialize_watches([watch])[0]['fish'] == '문어'

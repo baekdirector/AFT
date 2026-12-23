@@ -1,1080 +1,214 @@
 {% extends "base_design.html" %}
+{% block theme_color %}#ffffff{% endblock %}
 {% block content %}
-<div class="app-shell watches-shell">
-
+<div class="app-shell ui" id="watches">
   {% include '_site_header.html' %}
-
-  <main class="app-main">
-    <section>
-      <h1 class="page-title">빈자리 알림</h1>
-      <p class="page-subtitle">신청한 배에 자리가 나면 웹 푸시로 바로 알려드립니다</p>
-
-      <!-- 웹푸시 온/오프 카드. 상태는 클라이언트 JS(Watch.restore)가 로드 시 채운다.
-           navigator.serviceWorker.ready -> getSubscription() -> /api/watches 왕복이
-           끝나기 전까지는 "꺼짐"도 "켜짐"도 아직 모르는 상태다 - 예전엔 그동안
-           기본값인 "꺼짐"이 잠깐 보였다가 실제 상태로 바뀌어서, 이미 켜둔
-           사람에게도 "꺼짐"이 깜빡 스쳐 보이는 문제가 있었다. 그래서 정답을
-          모르는 동안은 확인 중이라고 명확히 보여준다. -->
-      <div id="push-card" class="push-card push-card-loading">
-        <div class="push-card-row">
-          <div id="push-card-icon" class="push-card-icon"><span class="mini-spinner"></span></div>
-          <div class="push-card-text">
-            <div id="push-card-title" class="push-card-title">확인 중…</div>
-            <div id="push-card-desc" class="push-card-desc">구독 상태를 확인하고 있어요</div>
-          </div>
-          <div class="push-card-actions">
-            <button type="button" id="test-push-btn" class="push-card-test-btn" style="display:none;">테스트 알림</button>
-            <button type="button" id="enable-push-btn" class="push-card-btn" disabled>확인 중…</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 액션바: 전체선택(3상태) + 선택 개수 + 선택 삭제 -->
-      <div class="watch-actionbar">
-        <button type="button" id="select-all-btn" class="watch-select-all-btn">
-          <span id="select-all-mark" class="watch-select-all-mark"></span>
-          <span>전체 선택</span>
-        </button>
-        <div id="watch-selected-label" class="watch-selected-label">체크해서 한 번에 해제할 수 있어요</div>
-        <div class="watch-actionbar-spacer"></div>
-        <button type="button" id="delete-selected-btn" class="watch-delete-btn" disabled>선택 삭제</button>
-      </div>
-
-      <!-- 로딩 상태. 페이지가 열리자마자 보이고, restore() 가 끝나 renderGrid() 가
-           한 번이라도 돌면(목록이 있든 없든) JS가 감춘다 - "신청한 알림이
-           없습니다"가 실제로는 있는데 아직 안 불러온 것뿐인 걸 잠깐 보여주는
-           일이 없게 한다. -->
-      <div id="watch-loading" class="watch-loading">
-        <span class="mini-spinner"></span>
-        <div class="watch-loading-text">불러오는 중…</div>
-      </div>
-
-      <!-- 감시 카드 그리드. 서버는 껍데기만 렌더하고 실제 목록은 GET /api/watches 로 채운다 -->
-      <div id="watch-grid" class="watch-grid" style="display:none;"></div>
-
-      <!-- 빈 상태. 목록이 없거나(구독 없음 포함) API 응답이 비어 있을 때 보여준다 -->
-      <div id="watch-empty" class="watch-empty">
-        <div class="watch-empty-title">신청한 알림이 없습니다</div>
-        <div class="watch-empty-desc">예약현황 조회 결과에서 “빈자리 알림 받기”를 체크해 주세요</div>
-        <a href="{{ url_for('views.status') }}" class="watch-empty-btn">예약현황 조회로 가기</a>
-      </div>
-
-      <!-- 체크 기록 로그. 기본은 접힌 상태 - 언제 어떤 배를 체크했는지 확인하고 싶을 때만 편다.
-           최근 2일치 확인 이력을 전부 보여준다(GET /api/watches/history). -->
-      <details id="watch-log" class="watch-log">
-        <summary class="watch-log-toggle">
-          <span>체크 기록 로그</span>
-          <span class="watch-log-toggle-icon">▾</span>
-        </summary>
-        <div class="watch-log-header">
-          <span>체크 시간</span>
-          <span>배 이름</span>
-          <span>날짜</span>
-          <span class="watch-log-col-available">남은 자리</span>
-          <span class="watch-log-col-changed">변경</span>
-        </div>
-        <div id="watch-log-body" class="watch-log-body"></div>
-      </details>
+  <main class="w">
+    <section class="w-side">
+      <h1 class="h1">빈자리 알림</h1>
+      <!-- 켜짐/꺼짐은 브라우저만 안다. 확인이 끝나기 전에 "꺼짐"을 먼저 보여주지 않는다. -->
+      <div class="pw" id="power" role="status"></div>
+      <button type="button" class="lnk" id="log-btn" hidden>최근 확인 기록</button>
     </section>
+    <section id="list" class="w-list" aria-label="걸어 둔 알림"><div class="empty"><i class="spin"></i></div></section>
   </main>
-
-  <!-- 하단 탭바 -->
+  <div class="pickbar" id="pickbar" hidden><button type="button" class="sec" id="pick-cancel">취소</button><button type="button" class="pri danger" id="pick-off"></button></div>
   {% with nav_kind = 'bottom' %}{% include '_site_nav.html' %}{% endwith %}
 </div>
+{% include '_ui_kit.html' %}
+{% include '_push.html' %}
 
 <style>
-.app-shell.watches-shell {
-  min-height: 100vh;
-  padding-bottom: 40px;
-  background: #fff;
+.w-side { padding: calc(env(safe-area-inset-top, 0px) + 20px) 16px 0; } .w-side .h1 { padding: 0 4px 14px; }
+.pw { border-radius: 24px; padding: 20px; background: #26364a; color: #fff; } .pw.on { background: var(--grad); }
+.pw .st { display: flex; align-items: center; gap: 12px; } .pw .st svg.i { width: 46px; height: 46px; padding: 10px; border-radius: 16px; background: #ffffff26; }
+.pw b { display: block; font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; } .pw p { margin: 2px 0 0; font-size: 15px; }
+.pw .act { margin-top: 16px; } .pw .act button { min-height: 50px; border-radius: 15px; font-weight: 600; text-align: center; background: #ffffff26; color: #fff; } .pw .act button.go { background: #fff; color: var(--ac-deep); }
+.pw .spin { border-color: #ffffff59; border-top-color: #fff; } .pw .go .spin { border-color: #d5e2f7; border-top-color: var(--ac); }
+.w-list { padding: 8px 12px 28px; }
+.lh { display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 0; } .lh b { font-size: 19px; font-weight: 700; letter-spacing: -.02em; } .lh b em { font-style: normal; color: var(--ac); }
+.dh { display: flex; align-items: center; gap: 8px; margin: 0; padding: 22px 8px 4px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; } .dh span { padding: 3px 9px; border-radius: 9px; background: var(--ac-soft); color: var(--ac-deep); font-size: 14px; font-weight: 700; letter-spacing: 0; } .dh span.soon { background: #ffe0dc; color: #a82417; }
+.r { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 80px; padding: 10px 8px !important; border-radius: 18px; }
+.r .t { flex: 1; min-width: 0; } .r .t b, .r small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .r .t b { font-size: 18px; font-weight: 700; letter-spacing: -.02em; } .r small { font-size: 14px; color: var(--sub); } .r .fishes { margin: 4px 0; flex-wrap: nowrap; }
+.r em { font-style: normal; flex: none; padding: 7px 12px; border-radius: 13px; background: var(--soft); color: var(--sub); font-size: 15px; font-weight: 600; } .r em.open { background: var(--ac); color: #fff; font-weight: 700; } .r em.few { background: var(--hot-deep); color: #fff; font-weight: 700; }
+.r[aria-checked=true] { background: var(--ac-soft); }
+.pickbar { position: fixed; z-index: 45; left: 0; right: 0; bottom: var(--aft-bottom-bar); display: flex; gap: 8px; padding: 10px 16px 12px; background: #fff; border-top: 1px solid var(--line); } .pickbar .sec { min-height: 56px; padding: 0 22px; }
+.picking .w-list { padding-bottom: 110px; }
+.num { font-size: 21px; font-weight: 700; margin: 0 4px 16px; letter-spacing: -.02em; } .num b { font-size: 46px; color: var(--ac); letter-spacing: -.04em; line-height: 1; margin-right: 3px; } .num.few b { color: var(--hot); }
+.log { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; margin: 0 4px; font-size: 15px; } .log > * { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .log time { color: var(--sub); } .log b { font-weight: 600; } .log .ch { color: var(--ac-deep); font-weight: 700; }
+.log.all { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.sh3 { margin: 22px 4px 4px; font-size: 16px; font-weight: 700; }
+.empty .pri { width: auto; display: inline-flex; padding: 0 26px; margin-top: 18px; }
+.pri .spin, .lnk .spin { border-color: #ffffff66; border-top-color: #fff; margin-right: 8px; } .lnk .spin { border-color: #d5e2f7; border-top-color: var(--ac); vertical-align: -4px; }
+@media (min-width: 900px) {
+  .w { max-width: 1440px; margin: 0 auto; padding: 36px 28px; display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 44px; align-items: start; }
+  .w-side { position: sticky; top: 104px; padding: 0; } .w-side .h1 { font-size: 31px; } .w-list { padding: 0; } .lh { padding-top: 4px; }
+  .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); column-gap: 16px; }
+  .pickbar { left: 50%; right: auto; bottom: 24px; transform: translateX(-50%); width: 420px; border: 0; border-radius: 22px; padding: 10px; box-shadow: 0 12px 40px #17202b33; }
 }
-
-/* 메인 */
-.app-main { max-width: 1180px; margin: 0 auto; padding: clamp(16px, 3vw, 30px) clamp(14px, 3vw, 28px) 110px; }
-.page-title { margin: 0; font-size: clamp(22px, 4.4vw, 30px); font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
-.page-subtitle { margin: 6px 0 18px; font-size: 13.5px; color: var(--ink-soft); }
-
-/* 웹푸시 온/오프 카드 - Claude Design v2 394~406줄 pushCardStyle 공식
-   (꺼짐=짙은 남색, 켜짐=teal→cyan 그라데이션). 테스트 알림/켜기·끄기 두
-   버튼을 오른쪽에 나란히 둔다(예전엔 테스트 버튼이 아래 별도 줄이었다). */
-.push-card {
-  border-radius: 18px; padding: 17px; color: #fff; margin-bottom: 16px;
-  background: var(--ink);
-  transition: background 0.2s ease;
-}
-.push-card.push-card-on {
-  background: var(--ac);
-}
-.push-card-row { display: flex; align-items: center; gap: 13px; flex-wrap: wrap; }
-.push-card-icon {
-  width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
-  font-size: 19px; background: oklch(1 0 0 / 0.16); flex: none;
-}
-.push-card-text { flex: 1; min-width: 160px; }
-.push-card-title { font-size: 15px; font-weight: 780; letter-spacing: -0.4px; }
-.push-card-desc { font-size: 12.5px; opacity: 0.84; margin-top: 2px; }
-.push-card-actions { display: flex; gap: 7px; flex: none; }
-.push-card-btn {
-  height: 38px; padding: 0 16px; border-radius: 11px; border: none; cursor: pointer;
-  font-size: 12.5px; font-weight: 740; white-space: nowrap; flex: none;
-  background: #fff; color: oklch(0.3 0.02 255);
-}
-.push-card.push-card-on .push-card-btn { background: oklch(1 0 0 / 0.18); color: #fff; }
-.push-card-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.push-card-test-btn {
-  height: 38px; padding: 0 14px; border-radius: 11px; border: 1px solid oklch(1 0 0 / 0.3);
-  background: oklch(1 0 0 / 0.12); color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; flex: none;
-}
-
-/* 구독 상태/감시 목록을 아직 못 불러왔을 때 - 기본값을 잘못 보여주는 대신
-   "확인 중"임을 스피너로 명시한다. */
-@keyframes spin { to { transform: rotate(360deg); } }
-.mini-spinner {
-  display: inline-block; width: 20px; height: 20px; border: 3px solid oklch(1 0 0 / 0.3);
-  border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite;
-}
-.watch-loading {
-  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 44px 20px;
-  color: var(--ink-soft); font-size: 13px;
-}
-.watch-loading .mini-spinner { border-color: oklch(0.85 0.01 250); border-top-color: var(--accent); }
-
-/* 액션바 */
-.watch-actionbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
-/* 전체 선택 3상태(전체/일부/없음) - 예약현황 화면의 선단 마스터 토글과
-   같은 공식을 재사용한다(Claude Design v2 masterStyle/masterBoxStyle). */
-.watch-select-all-btn {
-  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px;
-  border: 1px solid oklch(0.92 0.008 240); background: #fff; font-size: 12.5px; font-weight: 700;
-  color: oklch(0.46 0.02 250); cursor: pointer; transition: all 0.15s;
-}
-.watch-select-all-btn:hover { border-color: oklch(0.6 0.08 170); }
-.watch-select-all-mark {
-  width: 17px; height: 17px; flex: none; border-radius: 5px; display: grid; place-items: center;
-  font-size: 10px; font-weight: 800; line-height: 1;
-  border: 1.5px solid oklch(0.85 0.01 240); background: #fff; color: transparent;
-}
-.watch-select-all-btn.all-on,
-.watch-select-all-btn.partial {
-  border-color: oklch(0.78 0.07 170); background: oklch(0.96 0.03 168); color: oklch(0.32 0.08 172);
-}
-.watch-select-all-btn.all-on .watch-select-all-mark,
-.watch-select-all-btn.partial .watch-select-all-mark {
-  border-color: oklch(0.52 0.1 168); background: oklch(0.52 0.1 168); color: #fff;
-}
-.watch-selected-label { font-size: 12.5px; color: var(--ink-soft); font-weight: 620; }
-.watch-actionbar-spacer { flex: 1; }
-.watch-delete-btn {
-  height: 34px; padding: 0 14px; border-radius: 10px; border: none; cursor: pointer;
-  font-size: 12.5px; font-weight: 700; white-space: nowrap;
-  background: var(--red); color: #fff;
-}
-.watch-delete-btn:disabled { background: oklch(0.94 0.008 250); color: oklch(0.7 0.012 255); cursor: not-allowed; }
-
-/* 감시 목록 - 카드 그리드에서 날짜별 목록형 테이블로 변경(Claude Design v2
-   418~445줄). 날짜별로 묶어서 구분선+척수를 보여주고, 그 아래 흰 테이블에
-   행(체크박스/이름+상태+메타/남은자리/예약 링크/해제)을 그린다. */
-.watch-date-group { margin-bottom: 16px; }
-.watch-date-group:last-child { margin-bottom: 0; }
-.watch-date-group-header { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
-.watch-date-group-label { font-size: 13px; font-weight: 780; letter-spacing: -0.4px; color: var(--ink); }
-.watch-date-group-count { font-size: 11.5px; font-weight: 680; color: oklch(0.5 0.015 250); }
-.watch-date-group-rule { flex: 1; height: 1px; background: oklch(0.94 0.006 240); }
-.watch-table {
-  background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
-  box-shadow: 0 1px 2px oklch(0.4 0.02 240 / 0.04);
-}
-.watch-row {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px;
-  padding: 11px 14px; border-top: 1px solid oklch(0.955 0.006 240);
-}
-.watch-row:first-child { border-top: none; }
-.watch-row-check {
-  width: 20px; height: 20px; flex: none; border-radius: 6px;
-  border: 1.5px solid oklch(0.86 0.01 250); background: #fff; color: transparent; font-size: 11px;
-  line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; position: relative;
-}
-/* 보이는 네모는 20px, 눌리는 자리는 44px */
-.watch-row-check::before { content: ''; position: absolute; inset: -13.5px; }
-.watch-row-check.is-checked { border-color: var(--accent); background: var(--accent); color: #fff; }
-.watch-row-namebox { min-width: 0; }
-.watch-row-nameline { display: flex; align-items: center; gap: 7px; }
-.watch-row-name {
-  font-size: 14px; font-weight: 740; letter-spacing: -0.4px; color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.watch-row-meta {
-  font-size: 11.5px; font-weight: 600; color: var(--ink-soft); margin-top: 2px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-/* 상태는 이 칸 하나에만 적는다(예전엔 이름 옆 배지와 겹쳐 "예약마감"이 두 번 나왔다). */
-.watch-row-seat {
-  flex: none; font-size: 12px; font-weight: 740; padding: 5px 10px; border-radius: 99px; white-space: nowrap;
-  background: oklch(0.945 0.006 240); color: oklch(0.5 0.015 250);
-}
-.watch-row-seat-open, .watch-row-seat-soon { background: oklch(0.5 0.12 158); color: #fff; }
-.watch-row-link {
-  display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 14px;
-  border-radius: 12px; background: oklch(0.955 0.02 248); font-size: 13px; font-weight: 700;
-  color: oklch(0.42 0.12 248); white-space: nowrap; flex: none;
-}
-.watch-row-link:hover { background: oklch(0.92 0.04 248); }
-.watch-row-link.is-disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
-.watch-row-remove {
-  flex: none; height: 44px; min-width: 48px; margin-left: 4px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff;
-  font-size: 13px; font-weight: 660; color: var(--ink-soft); cursor: pointer; white-space: nowrap;
-}
-.watch-row-remove:hover { border-color: oklch(0.8 0.02 240); }
-.watch-row-remove:disabled, .watch-delete-btn:disabled.is-loading { cursor: default; opacity: 0.75; }
-/* 해제 버튼을 눌렀을 때 눈에 보이는 변화가 전혀 없다가(네트워크 왕복
-   동안) 갑자기 사라지던 문제 - 누르는 즉시 스피너+"해제 중…"으로 바꿔
-   진행 중임을 보여준다. currentColor를 써서 흰 배경(행별 해제)과
-   빨간 배경(일괄 삭제) 버튼 둘 다 텍스트 색에 맞춰 자연스럽게 보인다. */
-.btn-inline-spinner {
-  display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px;
-  border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%;
-  opacity: 0.7; animation: spin 0.7s linear infinite;
-}
-/* 모바일: 5칸 그리드 구조는 그대로 두고(체크 기록 로그 테이블과 같은
-   방식) 폭/여백만 줄여서 가로 스크롤 없이 들어오게 한다. */
-@media (max-width: 480px) {
-  .watch-row { grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 6px; padding: 9px 12px; }
-  .watch-row-seat { padding: 4px 8px; font-size: 11px; }
-  .watch-row-link, .watch-row-remove { padding: 0 10px; font-size: 12.5px; margin-left: 0; }
-}
-
-/* 빈 상태 */
-.watch-empty {
-  display: none; text-align: center; padding: 56px 20px; background: #fff;
-  border: 1px dashed oklch(0.88 0.01 250); border-radius: 20px;
-}
-.watch-empty-title { font-size: 15px; font-weight: 700; color: var(--ink); }
-.watch-empty-desc { font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
-.watch-empty-btn {
-  display: inline-block; margin-top: 16px; height: 42px; line-height: 42px; padding: 0 20px;
-  border-radius: 13px; border: none; background: var(--ac);
-  color: #fff; font-size: 13.5px; font-weight: 730; white-space: nowrap;
-}
-
-/* 체크 기록 로그. "시스템이 언제 이 배를 실제로 확인했는지"를 시간순으로
-   보여주는 용도라 기본은 접혀 있고 눌러야 펼쳐진다 - 평소엔 안 볼 정보다. */
-.watch-log {
-  margin-top: 18px; background: #fff; border: 1px solid var(--line); border-radius: 18px;
-  overflow: hidden;
-}
-.watch-log-toggle {
-  width: 100%; display: flex; align-items: center; gap: 8px; padding: 14px 16px;
-  border: none; background: transparent; cursor: pointer; text-align: left;
-  font-size: 13.5px; font-weight: 700; color: var(--ink);
-}
-.watch-log-toggle-icon { margin-left: auto; font-size: 12px; color: var(--ink-soft); transition: transform 0.18s; }
-.watch-log[open] .watch-log-toggle-icon { transform: rotate(180deg); }
-.watch-log-body { padding: 0 16px 14px; max-height: 320px; overflow-y: auto; }
-/* 배 이름(what) 칸은 남는 공간을 자연스럽게 채우는 1fr - 예전엔 날짜 칸이
-   64px로 너무 좁아서 'YYYY-MM-DD'가 줄바꿈됐던 게 진짜 문제였고(지금은 M/D로
-   줄여서 해결), 그 뒤 이름 칸에 상한(200px)을 줬더니 이번엔 카드 오른쪽에
-   빈 공간이 크게 남는 부작용이 생겼다 - 상한을 없애 다시 1fr로 채운다.
-   '변경' 칸은 텍스트("✅ 변경됨") 대신 아이콘 하나로 줄여서(title 로 설명)
-   좁은 화면에서도 칸 폭을 넉넉히 안 잡아도 되게 했다. */
-.watch-log-header, .watch-log-row {
-  display: grid; grid-template-columns: 80px minmax(90px, 1fr) 52px 64px 40px;
-  align-items: center; gap: 8px;
-}
-.watch-log-header {
-  padding: 0 16px 8px; font-size: 11px; font-weight: 700; color: var(--ink-softer);
-}
-.watch-log-col-available, .watch-log-col-changed { text-align: right; }
-.watch-log-row {
-  padding: 8px 0; border-top: 1px solid oklch(0.95 0.006 250); font-size: 12.5px;
-}
-.watch-log-row:first-child { border-top: none; }
-/* 자리 변화(알림 발송)가 있었던 확인은 행 전체를 빨간 톤으로 강조한다 -
-   사용자 요청: 목록을 훑을 때 어느 확인에서 실제 변화가 있었는지 한눈에
-   보이면 좋겠다는 것. */
-.watch-log-row.is-changed { background: oklch(0.58 0.18 25 / 0.09); }
-.watch-log-row.is-changed .watch-log-what,
-.watch-log-row.is-changed .watch-log-available { color: var(--red); }
-.watch-log-time { color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.watch-log-what { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.watch-log-date { color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.watch-log-available { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
-.watch-log-changed { text-align: right; color: var(--ink-softer); font-size: 12.5px; white-space: nowrap; cursor: default; }
-.watch-log-changed.is-changed { color: var(--red); }
-.watch-log-empty { padding: 4px 0 8px; font-size: 12.5px; color: var(--ink-soft); }
-.watch-log-loading {
-  display: flex; align-items: center; gap: 8px; padding: 14px 0; font-size: 12.5px; color: var(--ink-soft);
-}
-.watch-log-loading .mini-spinner {
-  width: 15px; height: 15px; border-width: 2px;
-  border-color: oklch(0.85 0.01 250); border-top-color: var(--accent);
-}
-
-/* 모바일: 칸을 더 좁혀서 가로 스크롤 없이 한 화면에 들어오게 한다. */
-@media (max-width: 480px) {
-  .watch-log-header, .watch-log-row {
-    grid-template-columns: 62px minmax(56px, 1fr) 40px 48px 34px;
-    gap: 5px;
-  }
-  .watch-log-header { font-size: 9.5px; padding: 0 12px 8px; }
-  .watch-log-row { font-size: 11.5px; }
-  .watch-log-body { padding: 0 12px 12px; }
-}
-
-@media (max-width: 768px) {
-  .watch-grid { grid-template-columns: 1fr; }
-}
+@media (hover: hover) { button.r:not([aria-checked=true]):hover { background: var(--soft); } }
 </style>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  // ------------------------------------------------------------------
-  // Watch 모듈. status.html 의 Watch 모듈(구독/등록/해제/테스트발송/복원)과
-  // 100% 동일한 로직을 이 화면 전용으로 옮겨온 것이다. status.html 은 결과
-  // 카드 체크박스를 켜고 끄는 데 쓰지만, 여기서는 목적이 다르다 - 이 화면은
-  // 이미 걸린 감시들을 "조회해서 보여주고" "체크해서 일괄 해제"하는 화면이므로
-  // toggle 대신 목록 로드(load)/해제(remove/removeMany)만 있으면 된다.
-  //
-  // 사람을 식별하는 수단은 브라우저 푸시 구독 endpoint 하나뿐이다(로그인 없음).
-  // 그래서 이 화면의 진짜 데이터는 서버가 모른다 - navigator.serviceWorker.ready
-  // -> pushManager.getSubscription() 으로 이 브라우저의 endpoint 를 얻은 뒤에만
-  // GET /api/watches?endpoint=... 로 실제 목록을 받아올 수 있다.
-  // ------------------------------------------------------------------
-  const Watch = (function () {
-    let endpoint = null;
-    let watches = [];   // GET /api/watches 가 내려준 원본 목록 (boat_id, boat_name, ship_name, target_date, active)
-    let history = [];   // GET /api/watches/history 가 내려준 확인 이력(최근 2일)
-    let historyLoaded = false;   // refreshHistory()가 한 번이라도 끝났는지 - 안 끝났으면
-                                  // "체크 기록이 없습니다"가 아니라 로딩 중임을 보여준다
-                                  // (펼치기 직후 빈 화면이었다가 갑자기 채워지는 문제 방지).
-    let limit = 30;
+  const $id = id => document.getElementById(id), list = $id('list'), power = $id('power');
+  const today = UI.iso(new Date()), BUSY = text => `<i class="spin"></i>${text}`;
+  let watches = [], history = null;          // history 가 null 이면 아직 못 받은 것
+  let picking = false, picked = new Set();
+  const keyOf = w => [w.boat_id, w.ship_name, w.target_date].join('|');
 
-    function setButtonOn(on) {
-      const btn = document.getElementById('enable-push-btn');
-      if (btn) { btn.textContent = on ? '끄기' : '알림 켜기'; btn.disabled = false; }
-      const card = document.getElementById('push-card');
-      if (card) { card.classList.toggle('push-card-on', on); card.classList.remove('push-card-loading'); }
-      const icon = document.getElementById('push-card-icon');
-      if (icon) icon.textContent = '🔔';   // restore() 가 확인을 끝냈다는 뜻 - 로딩 스피너를 진짜 아이콘으로 되돌린다
-      const title = document.getElementById('push-card-title');
-      if (title) title.textContent = on ? '웹 푸시 알림 켜짐' : '웹 푸시 알림 꺼짐';
-      const desc = document.getElementById('push-card-desc');
-      if (desc) desc.textContent = on
-        ? '브라우저를 닫아도 빈자리가 나면 알려드립니다'
-        : '알림을 켜야 빈자리 발생 시 푸시를 받을 수 있어요';
-      const test = document.getElementById('test-push-btn');
-      if (test) test.style.display = on ? '' : 'none';
-    }
+  // '1호', '2호'처럼 번호뿐인 배는 어느 선사인지 알 수 없어 선단 이름을 같이 적는다(서버 알림 문구와 같은 규칙).
+  const nameOf = w => !w.ship_name ? w.boat_name || '-' : /^\s*(제\s*)?\d+\s*호?\s*$/.test(w.ship_name) && w.boat_name && w.boat_name !== w.ship_name ? `${w.boat_name} ${w.ship_name}` : w.ship_name;
+  // 예약현황과 같은 말을 쓴다. 아직 한 번도 확인되지 않은 배는 꾸며내지 않고 '확인 전'이라고 한다.
+  function stateOf(w) {
+    if (!w.status) return ['', '확인 전', '아직 확인 전이에요'];
+    if (w.status === 'open') return [w.available != null && w.available <= 3 ? 'few' : 'open', w.available != null ? w.available + '자리' : '자리 있음', ''];
+    return ['', ...({ full: ['마감', '마감됐어요'], reserved: ['마감', '마감됐어요'], maintenance: ['정비', '정비로 쉬어요'], cancelled: ['출항 취소', '출항이 취소됐어요'] }[w.status] || ['확인 불가', '자리를 읽지 못했어요'])];
+  }
+  const dday = s => Math.round((UI.day(s) - UI.day(today)) / 864e5);
 
-    function urlBase64ToUint8Array(base64String) {
-      const padding = '='.repeat((4 - base64String.length % 4) % 4);
-      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-      const raw = atob(base64);
-      return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
-    }
-
-    // 이 기기(브라우저)의 고정 ID - 구독 endpoint가 서버 모르게 조용히
-    // 바뀌어도(알림 권한 재설정, 앱 데이터 초기화, 푸시 서비스 쪽 토큰 만료
-    // 등) 서버가 "같은 기기"임을 알아보고 기존 감시를 이어받게 하는
-    // 열쇠다(실측 버그: 어드민엔 감시가 여전히 활성으로 보이는데 정작 그
-    // 기기 화면은 "알림 꺼짐"으로 보였다 - endpoint만 신원으로 쓰던 게
-    // 원인). localStorage가 아니라 IndexedDB에 두는 이유: 서비스워커가
-    // pushsubscriptionchange를 받을 때(페이지가 열려있지 않을 수도 있다)도
-    // 같은 값을 읽어야 하는데, localStorage는 페이지 스크립트에서만 보이고
-    // 서비스워커에서는 접근할 수 없다. status.html에 있는 같은 이름의
-    // 함수와 동일하다(페이지별 독립 스크립트라 복제).
-    function aftIdbOpen() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open('aft-device', 1);
-        req.onupgradeneeded = () => req.result.createObjectStore('kv');
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-    async function getOrCreateDeviceId() {
-      try {
-        const db = await aftIdbOpen();
-        const existing = await new Promise((resolve, reject) => {
-          const req = db.transaction('kv', 'readonly').objectStore('kv').get('device_id');
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-        if (existing) return existing;
-        const id = crypto.randomUUID ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction('kv', 'readwrite');
-          tx.objectStore('kv').put(id, 'device_id');
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
-        });
-        return id;
-      } catch (e) {
-        return null;
+  /* ---- 켜짐/꺼짐 ---- */
+  function paintPower(state) {
+    const on = state === 'on';
+    power.classList.toggle('on', on);
+    power.innerHTML = {
+      check: `<div class="st"><i class="spin"></i><div><b>확인하고 있어요</b></div></div>`,
+      off: `<div class="st">${UI.icon('bell')}<div><b>알림이 꺼져 있어요</b><p>켜 두면 자리가 났을 때 휴대폰으로 알려드려요</p></div></div><div class="act"><button type="button" class="go" data-do="on">알림 켜기</button></div>`,
+      on: `<div class="st">${UI.icon('bell')}<div><b>알림이 켜져 있어요</b><p>앱을 닫아도 자리가 나면 알려드려요</p></div></div><div class="act"><button type="button" class="go" data-do="test">시험 알림</button><button type="button" data-do="off">끄기</button></div>`,
+      lost: `<div class="st">${UI.icon('bell')}<div><b>목록을 불러오지 못했어요</b><p>연결을 확인하고 다시 시도해주세요</p></div></div><div class="act"><button type="button" class="go" data-do="again">다시 시도</button></div>`,
+    }[state];
+    $id('log-btn').hidden = !on;
+  }
+  power.addEventListener('click', async e => {
+    const t = e.target.closest('[data-do]');
+    if (!t) return;
+    const what = t.dataset.do, text = t.textContent;
+    if (what === 'again') { start(); return; }
+    if (what === 'off' && !(await showConfirm(watches.length ? `알림을 끄면 걸어 둔 ${watches.length}건도 모두 사라져요. 끌까요?` : '알림을 끌까요?', { confirmText: '끄기', danger: true }))) return;
+    t.disabled = true;
+    t.innerHTML = BUSY({ on: '켜는 중', off: '끄는 중', test: '보내는 중' }[what]);
+    try {
+      if (what === 'on') { const body = await Push.enable(); if (body) take(body); }
+      else if (what === 'off') { await Push.disable(); take({ watches: [] }); }
+      else {
+        const r = await Push.send('/api/push/test', 'POST', {});
+        if (r.ok) showToast('보냈어요. 잠시 후 알림이 도착해요. 이 화면을 보고 있으면 안 뜰 수 있어요.', { type: 'success' });
+        else { showToast(r.body.error || '보내지 못했어요. 잠시 후 다시 시도해주세요.', { type: 'error' }); if (r.status === 410) { Push.off(); take({ watches: [] }); } }
       }
-    }
+    } catch (err) { console.warn(err); showToast('연결이 끊겼어요. 다시 시도해주세요.', { type: 'error' }); }
+    if (t.isConnected) { t.disabled = false; t.textContent = text; }
+  });
 
-    // status.html의 같은 이름 함수와 동일하다(페이지별 독립 스크립트라
-    // 복제) - 알림 이름(label)을 물어보고, 이미 다른 기기가 쓰는 이름이면
-    // 확인 후에만 그 자리를 이어받는다.
-    async function subscribeWithName(sub, deviceId) {
-      // showPrompt/showConfirm(base_design.html) - 브라우저 기본
-      // prompt()/confirm()은 새 디자인과 이질적이라 쓰지 않는다(사용자
-      // 지적: "알림 팝업/다이얼로그는 항상 지금 룩앤필에 맞게").
-      let label = await showPrompt('향후 알림 관리를 위해\n알림 이름을 등록해주세요', {
-        placeholder: '예: 백알림, baek1',
-        defaultValue: localStorage.getItem('aft_notify_name') || '',
-        confirmText: '등록',
-      });
-      if (!label) return null;
-
-      let confirmTakeover = false;
-      for (;;) {
-        const resp = await fetch('/api/push/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...sub.toJSON(), device_id: deviceId, label, confirm_takeover: confirmTakeover })
-        });
-        const body = await resp.json();
-        if (resp.ok) {
-          localStorage.setItem('aft_notify_name', label);
-          return body;
-        }
-        if (body.error_code === 'NAME_TAKEN') {
-          const mine = await showConfirm(
-            `"${label}"은(는) 이미 등록된 이름입니다.\n본인이 맞으면 계속 진행해주세요.`,
-            { confirmText: '계속 진행', cancelText: '다른 이름 사용' }
-          );
-          if (mine) { confirmTakeover = true; continue; }
-          label = await showPrompt('다른 알림 이름을 입력해주세요', {
-            placeholder: '예: 백알림, baek1',
-            confirmText: '등록',
-          });
-          if (!label) return null;
-          confirmTakeover = false;
-          continue;
-        }
-        throw new Error(body.error || '알림 등록에 실패했습니다.');
-      }
-    }
-
-    async function enable() {
-      // 권한 요청·서비스워커 대기·서버 왕복까지 몇 단계가 이어져서 눈에 띄게
-      // 걸릴 수 있는데, 이전엔 그동안 버튼이 아무 반응 없이 가만히 있다가
-      // 갑자기 색이 바뀌어서 "눌렀는데 안 되나?" 하고 오해하기 쉬웠다.
-      // sendTest() 처럼 누르는 즉시 로딩 상태를 보여준다.
-      const btn = document.getElementById('enable-push-btn');
-      if (btn) { btn.disabled = true; btn.textContent = '켜는 중…'; }
-      try {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-          showToast('이 브라우저는 웹 푸시를 지원하지 않습니다.', { type: 'error' });
-          return;
-        }
-        const info = await (await fetch('/api/push/public-key')).json();
-        if (!info.configured) {
-          showToast('서버에 알림 키(VAPID)가 아직 설정되지 않았습니다.', { type: 'error' });
-          return;
-        }
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          showToast('알림 권한이 거부되어 있습니다. 브라우저 설정에서 허용해주세요.', { type: 'error' });
-          return;
-        }
-
-        const reg = await navigator.serviceWorker.ready;
-        let sub = await reg.pushManager.getSubscription();
-        let createdNewSubscription = false;
-        if (!sub) {
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(info.public_key)
-          });
-          createdNewSubscription = true;
-        }
-        const deviceId = await getOrCreateDeviceId();
-
-        const body = await subscribeWithName(sub, deviceId);
-        if (!body) {
-          // status.html의 enable()과 같은 이유 - 방금 새로 만든 구독인데
-          // 이름 입력을 취소했다면 되돌려야 한다. 안 그러면 서버는 이
-          // 사람을 모르는데 브라우저에만 구독이 남아서, 다음에 페이지를
-          // 열 때 restore()가 "이미 켜져 있다"고 착각해 이름도 없이
-          // 조용히 등록해버린다.
-          if (createdNewSubscription) {
-            try { await sub.unsubscribe(); } catch (e) { /* 무시 */ }
-          }
-          return;
-        }
-        endpoint = sub.endpoint;
-
-        limit = body.limit || limit;
-        watches = body.watches || [];
-        setButtonOn(true);   // 성공 - 버튼 텍스트를 "끄기"로 바꾼다
-        renderAll();
-      } catch (e) {
-        console.warn('알림 켜기 실패', e);
-        showToast('알림을 켜는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.', { type: 'error' });
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          // 성공 시 setButtonOn 이 이미 텍스트를 바꿔놨다 - 실패/중단이면
-          // "켜는 중…" 에 멈춰있을 테니 원래 문구로 되돌린다.
-          if (btn.textContent === '켜는 중…') btn.textContent = '알림 켜기';
-        }
-      }
-    }
-
-    // 알림을 끈다. 사용자 결정: 끄면 걸어둔 감시도 전부 해제한다 - 다시
-    // 켜면 처음부터 다시 등록해야 한다(반쯤 걸린 상태로 헷갈리지 않게).
-    // 브라우저 쪽 푸시 구독도 실제로 취소한다(PushSubscription.unsubscribe) -
-    // 예전엔 이 버튼이 안내 문구만 띄우고 아무 것도 안 했다.
-    async function disable() {
-      const btn = document.getElementById('enable-push-btn');
-      if (btn) { btn.disabled = true; btn.textContent = '끄는 중…'; }
-      try {
-        if ('serviceWorker' in navigator) {
-          const reg = await navigator.serviceWorker.ready;
-          const sub = await reg.pushManager.getSubscription();
-          if (sub) await sub.unsubscribe();
-        }
-        if (endpoint) {
-          await fetch('/api/push/unsubscribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ endpoint })
-          });
-        }
-        watches = [];
-        checked.clear();
-        setButtonOn(false);
-        renderAll();
-      } catch (e) {
-        console.warn('알림 끄기 실패', e);
-        showToast('알림을 끄는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.', { type: 'error' });
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          // 성공 시 setButtonOn 이 이미 "알림 켜기"로 바꿔놨다 - 실패/중단이면
-          // "끄는 중…" 에 멈춰있을 테니 켜져있던 문구로 되돌린다.
-          if (btn.textContent === '끄는 중…') btn.textContent = '끄기';
-        }
-      }
-    }
-
-    async function sendTest() {
-      if (!endpoint) { showToast('먼저 "알림 켜기"를 눌러주세요.', { type: 'info' }); return; }
-      const btn = document.getElementById('test-push-btn');
-      if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
-      try {
-        const resp = await fetch('/api/push/test', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ endpoint })
-        });
-        const body = await resp.json();
-        if (resp.ok) {
-          showToast('보냈습니다. 잠시 후 알림이 도착합니다.\n'
-                + '이 화면을 보고 있으면 알림이 안 뜰 수 있습니다.', { type: 'success' });
-        } else {
-          showToast(body.error || '발송에 실패했습니다.', { type: 'error' });
-          if (resp.status === 410) { endpoint = null; setButtonOn(false); }
-        }
-      } catch (e) {
-        showToast('통신에 실패했습니다.', { type: 'error' });
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '테스트 알림 받기'; }
-      }
-    }
-
-    // 이미 구독한 브라우저면 화면을 열 때 조용히 상태를 복원하고 목록을 채운다.
-    // 카드는 처음엔 "확인 중"(push-card-loading) 상태로 떠 있다가, 아래 모든
-    // 경로(구독 있음/없음/서비스워커 미지원/오류)에서 반드시 setButtonOn 을
-    // 호출해 확정 상태로 바꾼다 - 그래야 "꺼짐"이 잠깐 스쳐 보이는 일이 없다.
-    async function restore() {
-      // 구독이 아예 없는 경로들(서비스워커 미지원/구독 없음/복원 실패)은
-      // refreshHistory()가 끝내 호출되지 않는다 - historyLoaded를 여기서
-      // 직접 true로 세팅해두지 않으면 로그 칸이 "불러오는 중…"에 영영 멈춘다.
-      if (!('serviceWorker' in navigator)) { setButtonOn(false); historyLoaded = true; renderAll(); return; }
-      setNavWatchBadgeLoading();
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.getSubscription();
-        if (!sub) { setButtonOn(false); historyLoaded = true; renderAll(); return; }
-        endpoint = sub.endpoint;
-        // status.html의 restore()와 같은 이유 - device_id를 조용히 백필해서
-        // 나중에 이 구독이 회전해도 service worker가 같은 기기임을 알아볼 수
-        // 있게 한다(응답을 기다리지 않는다).
-        getOrCreateDeviceId().then(deviceId => deviceId && fetch('/api/push/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...sub.toJSON(), device_id: deviceId })
-        })).catch(() => {});
-        const body = await (await fetch('/api/watches?endpoint=' +
-                                        encodeURIComponent(endpoint), { cache: 'no-store' })).json();
-        limit = body.limit || limit;
-        watches = body.watches || [];
-        setButtonOn(true);
-        renderAll();
-        await refreshHistory();
-      } catch (e) {
-        console.warn('감시 상태 복원 실패', e);
-        setButtonOn(false);
-        historyLoaded = true;
-        renderAll();
-      }
-    }
-
-    // 체크된 항목들을 기존 DELETE /api/watches 를 반복 호출해 지운다.
-    // 새 일괄삭제 엔드포인트는 만들지 않는다 - 사람당 최대 MAX_WATCHES_PER_SUBSCRIBER
-    // (현재 30)개뿐이라 병렬 호출로도 성능 문제가 없다.
-    //
-    // endpoint 가 비어있거나 네트워크가 잠깐 끊기면 예전엔 아무 말 없이
-    // 조용히 아무 일도 안 했다 - 눌러도 카드가 그대로 남아있는데 이유를 알
-    // 방법이 없었다. sendTest() 처럼 실패를 눈에 보이게 알린다.
-    // 실측 버그: 해제 버튼을 눌러도 네트워크 왕복(DELETE + 목록 재조회) 동안
-    // 화면에 아무 변화가 없다가 갑자기 사라져서 "눌렸는지" 알 수 없었다.
-    // 누르는 즉시 그 버튼(들)에 스피너+"해제 중…"을 보여준다. 성공하면
-    // renderAll()이 버튼을 통째로 다시 그리므로 따로 복구할 필요가 없고,
-    // 완전히 실패(네트워크 자체가 끊김)했을 때만 원래 상태로 되돌린다.
-    function setButtonLoading(btn) {
-      if (!btn) return;
-      btn.disabled = true;
-      if (btn.dataset.originalText == null) btn.dataset.originalText = btn.textContent;
-      btn.innerHTML = '<span class="btn-inline-spinner"></span>해제 중…';
-    }
-    function clearButtonLoading(btn) {
-      if (!btn) return;
-      btn.disabled = false;
-      if (btn.dataset.originalText != null) {
-        btn.textContent = btn.dataset.originalText;
-        delete btn.dataset.originalText;
-      }
-    }
-
-    async function removeMany(items, buttons) {
-      if (!items.length) return false;
-      if (!endpoint) {
-        showToast('알림 구독 정보를 찾지 못했습니다. "알림 켜기"를 다시 눌러주세요.', { type: 'error' });
-        return false;
-      }
-      (buttons || []).forEach(setButtonLoading);
-      try {
-        const results = await Promise.all(items.map(w => fetch('/api/watches', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            endpoint, boat_id: w.boat_id,
-            ship_name: w.ship_name, target_date: w.target_date
-          })
-        }).then(r => r.json()).catch(() => ({ removed: false }))));
-
-        // 서버 상태를 다시 조회해서 반영한다(부분 실패가 있어도 실제 상태를 신뢰)
-        const body = await (await fetch('/api/watches?endpoint=' +
-                                        encodeURIComponent(endpoint), { cache: 'no-store' })).json();
-        limit = body.limit || limit;
-        watches = body.watches || [];
-        checked.clear();
-        renderAll();
-
-        const failedCount = results.filter(r => !r.removed).length;
-        if (failedCount > 0) {
-          showToast(`${failedCount}건은 해제하지 못했습니다. 잠시 후 다시 시도해주세요.`, { type: 'error' });
-        }
-        return failedCount === 0;
-      } catch (e) {
-        console.warn('알림 해제 실패', e);
-        showToast('알림 해제 중 오류가 발생했습니다. 네트워크 상태를 확인하고 다시 시도해주세요.', { type: 'error' });
-        (buttons || []).forEach(clearButtonLoading);
-        return false;
-      }
-    }
-
-    // 한 건 해제는 묻지 않고 바로 하되, 무엇을 껐는지 알리고 되돌릴 수 있게 한다.
-    // 작은 버튼이 "예약 →" 바로 옆이라 잘못 누르기 쉬운데, 예전엔 줄이 그냥 사라져서
-    // 어느 배를 껐는지도 알 수 없었다.
-    async function remove(w, btn) {
-      const ok = await removeMany([w], [btn]);
-      if (!ok) return;
-      showToast(`${shipLabel(w.ship_name, w.boat_name)} 알림을 해제했어요`, {
-        action: { label: '되돌리기', onClick: () => undoRemove(w) },
-      });
-    }
-
-    async function undoRemove(w) {
-      const name = shipLabel(w.ship_name, w.boat_name);
-      try {
-        const resp = await fetch('/api/watches', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ endpoint, boat_id: w.boat_id, ship_name: w.ship_name, target_date: w.target_date }),
-        });
-        const body = await resp.json();
-        if (!resp.ok) throw new Error(body.error);
-        watches = body.watches || watches;
-        limit = body.limit || limit;
-        renderAll();
-        showToast(`${name} 알림을 다시 켰어요`, { type: 'success' });
-      } catch (e) {
-        showToast(`${name} 알림을 되돌리지 못했습니다. ${e && e.message ? e.message : '예약현황 화면에서 다시 켜주세요.'}`, { type: 'error' });
-      }
-    }
-
-    // 체크박스 선택 상태(감시 key = boat_id+ship_name+target_date 조합)
-    const checked = new Set();
-    // '1호', '2호'처럼 번호뿐인 배는 어느 선사인지 알 수 없어서 선단 이름을 같이 보여 준다(서버 알림 문구와 같은 규칙).
-    function isNumberedShip(name) { return /^\s*(제\s*)?\d+\s*호?\s*$/.test(name || ''); }
-    function shipLabel(ship, boat) {
-      if (!ship) return boat || '-';
-      return (isNumberedShip(ship) && boat && boat !== ship) ? boat + ' ' + ship : ship;
-    }
-    function watchKey(w) { return `${w.boat_id}|${w.ship_name}|${w.target_date}`; }
-
-    function toggleChecked(w) {
-      const k = watchKey(w);
-      if (checked.has(k)) checked.delete(k); else checked.add(k);
-      renderAll();
-    }
-
-    function toggleSelectAll() {
-      if (checked.size === watches.length && watches.length > 0) {
-        checked.clear();
-      } else {
-        watches.forEach(w => checked.add(watchKey(w)));
-      }
-      renderAll();
-    }
-
-    // status.html의 cachedRowToDisplayRow()와 같은 뜻의 매핑이다 - 두
-    // 화면이 같은 원시 값(open/reserved/full/maintenance/cancelled/
-    // unknown)을 다른 뜻으로 보여주면 안 되므로 그대로 맞춘다. 아직 한
-    // 번도 스크래핑 확인이 안 된 감시(status가 null)는 "확인 전"으로
-    // 정직하게 표시한다(꾸며내지 않는다).
-    function watchStatusInfo(w) {
-      if (!w.status) return { cls: 'none', text: '확인 전' };
-      let cls = (w.status === 'full' || w.status === 'reserved') ? 'closed'
-              : w.status === 'maintenance' ? 'maintenance'
-              : w.status === 'cancelled' ? 'danger'
-              : (w.status || 'unknown');
-      if (cls === 'open' && w.available != null && w.available <= 3) cls = 'soon';
-      const text = cls === 'open' ? '예약가능'
-                 : cls === 'soon' ? '마감임박'
-                 : cls === 'closed' ? '예약마감'
-                 : cls === 'maintenance' ? '점검일'
-                 : cls === 'danger' ? '운항불가'
-                 : (w.display_status || '확인 전');
-      return { cls, text };
-    }
-
-    // "9월 11일 (금)" 형식 - 날짜별 그룹 헤더에 쓴다.
-    function fmtDateGroupLabel(iso) {
-      const p = (iso || '').split('-');
-      if (p.length !== 3) return iso || '-';
-      const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-      return Number(p[1]) + '월 ' + Number(p[2]) + '일 (' +
-        ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] + ')';
-    }
-
-    // 카드 그리드 -> 날짜별 목록형 테이블(Claude Design v2). 신청한 알림이
-    // API 응답에 있는 필드(boat_id, boat_name, ship_name, target_date,
-    // active, status/available/display_status/url)만으로 그린다.
-    function renderGrid() {
-      const container = document.getElementById('watch-grid');
-      const empty = document.getElementById('watch-empty');
-      if (!container || !empty) return;
-      // renderGrid 가 한 번이라도 도는 시점(성공/실패 가리지 않고 restore 의
-      // 모든 경로가 결국 renderAll -> renderGrid 를 호출한다)이 곧 "확인 끝남"
-      // 이다 - 로딩 표시를 여기서 한 번만 감추면 모든 경로가 커버된다.
-      const loading = document.getElementById('watch-loading');
-      if (loading) loading.style.display = 'none';
-      container.innerHTML = '';
-
-      if (!watches.length) {
-        container.style.display = 'none';
-        empty.style.display = '';
-        return;
-      }
-      container.style.display = '';
-      empty.style.display = 'none';
-
-      const sorted = watches.slice().sort(
-        (a, b) => (a.target_date + a.ship_name).localeCompare(b.target_date + b.ship_name));
-
-      // 날짜별로 묶는다 - 정렬이 이미 target_date 기준 오름차순이라 그룹이
-      // 등장하는 순서 자체가 날짜 순서와 맞는다(안정 그룹핑, 별도 정렬 불필요).
-      const groups = [];
-      const groupByDate = new Map();
-      sorted.forEach(w => {
-        const key = w.target_date || '-';
-        if (!groupByDate.has(key)) {
-          const g = { date: key, items: [] };
-          groupByDate.set(key, g);
-          groups.push(g);
-        }
-        groupByDate.get(key).items.push(w);
-      });
-
-      groups.forEach(function (g) {
-        const groupEl = document.createElement('div');
-        groupEl.className = 'watch-date-group';
-
-        const header = document.createElement('div');
-        header.className = 'watch-date-group-header';
-        const dateLabel = document.createElement('span');
-        dateLabel.className = 'watch-date-group-label';
-        dateLabel.textContent = fmtDateGroupLabel(g.date);
-        header.appendChild(dateLabel);
-        const count = document.createElement('span');
-        count.className = 'watch-date-group-count';
-        count.textContent = g.items.length + '척';
-        header.appendChild(count);
-        header.appendChild(document.createElement('div')).className = 'watch-date-group-rule';
-        groupEl.appendChild(header);
-
-        const table = document.createElement('div');
-        table.className = 'watch-table';
-
-        g.items.forEach(function (w) {
-          const k = watchKey(w);
-          const isChecked = checked.has(k);
-          const info = watchStatusInfo(w);
-
-          const row = document.createElement('div');
-          row.className = 'watch-row';
-
-          const checkBtn = document.createElement('button');
-          checkBtn.type = 'button';
-          checkBtn.className = 'watch-row-check' + (isChecked ? ' is-checked' : '');
-          checkBtn.textContent = '✓';
-          checkBtn.setAttribute('aria-label', shipLabel(w.ship_name, w.boat_name) + ' 선택');
-          checkBtn.setAttribute('aria-pressed', isChecked ? 'true' : 'false');
-          checkBtn.addEventListener('click', () => toggleChecked(w));
-          row.appendChild(checkBtn);
-
-          const nameBox = document.createElement('div');
-          nameBox.className = 'watch-row-namebox';
-          const nameLine = document.createElement('div');
-          nameLine.className = 'watch-row-nameline';
-          const name = document.createElement('span');
-          name.className = 'watch-row-name';
-          name.textContent = w.ship_name || w.boat_name || '-';
-          nameLine.appendChild(name);
-          nameBox.appendChild(nameLine);
-
-          // 선단(한 배 URL이 여러 척을 내놓는 경우) 소속 배는 회사명도 같이
-          // 보여준다 - 아니면 "1호"만 보고 어느 선사인지 알 수 없다. 마지막
-          // 확인 시각도 같은 줄에 붙여 "언제 기준 상태인지"를 알 수 있게 한다.
-          const metaParts = [];
-          if (isNumberedShip(w.ship_name) && w.boat_name && w.boat_name !== w.ship_name) metaParts.push(w.boat_name);
-          metaParts.push(w.last_checked_at ? fmtLogTime(w.last_checked_at) + ' 확인' : '아직 확인 전');
-          const metaLine = document.createElement('div');
-          metaLine.className = 'watch-row-meta';
-          metaLine.textContent = metaParts.join(' · ');
-          nameBox.appendChild(metaLine);
-          row.appendChild(nameBox);
-
-          const seat = document.createElement('span');
-          seat.className = 'watch-row-seat watch-row-seat-' + info.cls;
-          seat.textContent = (info.cls === 'open' || info.cls === 'soon')
-            ? (w.available != null ? '남은자리 ' + w.available : '남은자리 있음')
-            : info.text;
-          row.appendChild(seat);
-
-          const link = document.createElement('a');
-          link.className = 'watch-row-link' + (w.url ? '' : ' is-disabled');
-          link.target = '_blank';
-          link.rel = 'noopener';
-          link.href = w.url || '#';
-          link.textContent = '예약 →';
-          row.appendChild(link);
-
-          const removeBtn = document.createElement('button');
-          removeBtn.type = 'button';
-          removeBtn.className = 'watch-row-remove';
-          removeBtn.textContent = '해제';
-          removeBtn.setAttribute('aria-label', shipLabel(w.ship_name, w.boat_name) + ' 알림 해제');
-          removeBtn.addEventListener('click', () => remove(w, removeBtn));
-          row.appendChild(removeBtn);
-
-          table.appendChild(row);
-        });
-
-        groupEl.appendChild(table);
-        container.appendChild(groupEl);
-      });
-    }
-
-    function renderActionbar() {
-      const selectAllBtn = document.getElementById('select-all-btn');
-      const mark = document.getElementById('select-all-mark');
-      const label = document.getElementById('watch-selected-label');
-      const deleteBtn = document.getElementById('delete-selected-btn');
-      // 전체/일부/없음 3상태 - 예약현황 화면의 선단 마스터 토글과 같은
-      // 관용구(Claude Design v2 masterMark). 라벨 텍스트는 안 바뀌고(항상
-      // "전체 선택") 마크+배경색으로만 상태를 보여준다.
-      const allOn = watches.length > 0 && checked.size === watches.length;
-      const partial = checked.size > 0 && !allOn;
-      if (selectAllBtn) {
-        selectAllBtn.className = 'watch-select-all-btn' + (allOn ? ' all-on' : partial ? ' partial' : '');
-      }
-      if (mark) mark.textContent = allOn ? '✓' : partial ? '–' : '';
-      if (label) {
-        label.textContent = checked.size
-          ? `${checked.size}건 선택됨`
-          : '체크해서 한 번에 해제할 수 있어요';
-      }
-      if (deleteBtn) deleteBtn.disabled = checked.size === 0;
-    }
-
-    // 체크 기록 로그: "시스템이 언제 이 배를 실제로 확인했는지"를 최신순으로 보여준다.
-    function fmtLogTime(iso) {
-      if (!iso) return '-';
-      // 서버(datetime.utcnow().isoformat())가 내려주는 값엔 타임존이 없다 -
-      // 'Z'를 안 붙이면 new Date() 가 이걸 UTC 가 아니라 브라우저 로컬 시간으로
-      // 오해해서 9시간(KST) 어긋난다. status.html 의 동일 패턴을 그대로 따른다.
-      const d = new Date(/[Zz+]/.test(iso) ? iso : iso + 'Z');
-      if (isNaN(d.getTime())) return '-';
-      const pad = n => String(n).padStart(2, '0');
-      return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    }
-
-    // 이 구독자가 지금 감시 중인 것들의 확인 이력(최근 2일)을 서버에서 다시
-    // 받아온다. watches 목록과 별개 fetch다 - 이력은 "지금 감시 중인가"가
-    // 아니라 "그 확인이 있었던 시점"을 보여주는 것이라 갱신 주기가 다르다.
-    async function refreshHistory() {
-      if (!endpoint) {
-        // 구독 자체가 없으면 영영 안 불러와질 데이터라 "불러오는 중"에 계속
-        // 머무르면 안 된다 - 로딩이 끝났다고 표시하고 빈 상태를 보여준다.
-        historyLoaded = true;
-        renderLog();
-        return;
-      }
-      try {
-        const body = await (await fetch('/api/watches/history?endpoint=' +
-                                        encodeURIComponent(endpoint), { cache: 'no-store' })).json();
-        history = body.history || [];
-      } catch (e) {
-        console.warn('체크 기록 이력 조회 실패', e);
-      }
-      historyLoaded = true;
-      renderLog();
-    }
-
-    function renderLog() {
-      const body = document.getElementById('watch-log-body');
-      if (!body) return;
-      body.innerHTML = '';
-
-      if (!historyLoaded) {
-        const loading = document.createElement('div');
-        loading.className = 'watch-log-loading';
-        loading.innerHTML = '<span class="mini-spinner"></span><span>불러오는 중…</span>';
-        body.appendChild(loading);
-        return;
-      }
-
-      if (!history.length) {
-        const empty = document.createElement('div');
-        empty.className = 'watch-log-empty';
-        empty.textContent = '체크 기록이 없습니다';
-        body.appendChild(empty);
-        return;
-      }
-
-      // 서버가 이미 checked_at 최신순으로 내려주지만, 방어적으로 한 번 더 정렬한다.
-      const sorted = history.slice().sort(
-        (a, b) => (b.checked_at || '').localeCompare(a.checked_at || ''));
-      sorted.forEach(function (h) {
-        const row = document.createElement('div');
-        row.className = 'watch-log-row' + (h.changed ? ' is-changed' : '');
-
-        const time = document.createElement('span');
-        time.className = 'watch-log-time';
-        time.textContent = fmtLogTime(h.checked_at);
-        row.appendChild(time);
-
-        const what = document.createElement('span');
-        what.className = 'watch-log-what';
-        // 사용자가 고른 배(ship) 이름이 주인공이다(선단 이름이 먼저 나오면 같은 선단의 다른 배와 구분이 안 된다).
-        what.textContent = shipLabel(h.ship_name, h.boat_name);
-        if (h.boat_name && h.boat_name !== h.ship_name) what.title = h.boat_name;
-        row.appendChild(what);
-
-        const date = document.createElement('span');
-        date.className = 'watch-log-date';
-        // 'YYYY-MM-DD' 그대로 넣으면 52px 칸에서 줄바꿈된다 - 연도는 대부분
-        // 올해라 의미가 적으니 체크 시간과 같은 M/D 형식으로 줄인다.
-        date.textContent = h.target_date ? h.target_date.slice(5).replace('-', '/') : '-';
-        date.title = h.target_date || '';
-        row.appendChild(date);
-
-        const available = document.createElement('span');
-        available.className = 'watch-log-available';
-        available.textContent = (h.available === null || h.available === undefined)
-          ? '확인 전' : `${h.available}`;
-        row.appendChild(available);
-
-        const changed = document.createElement('span');
-        changed.className = 'watch-log-changed' + (h.changed ? ' is-changed' : '');
-        // 아이콘 하나로 줄여서(전엔 "✅ 변경됨" 텍스트) 좁은 화면에서도 칸이
-        // 넓게 필요하지 않게 한다 - 뜻은 title 로 설명한다.
-        changed.textContent = h.changed ? '✅' : '–';
-        changed.title = h.changed ? '이 확인에서 변화 감지(알림 발송됨)' : '변화 없음';
-        row.appendChild(changed);
-
-        body.appendChild(row);
-      });
-    }
-
-    function renderAll() {
-      renderGrid();
-      renderActionbar();
-      renderLog();
-      updateNavWatchBadge(watches.length);
-    }
-
-    // GNB "알림" 옆 개수 배지(상단 헤더 + 모바일 하단 탭바 둘 다 - 좁은 화면은
-    // 상단 header-nav 자체가 숨고 하단 탭바만 보이므로 둘 다 갱신해야 한다).
-    // renderAll이 감시 목록이 바뀌는 모든 경로(복원/등록해제/알림끄기)에서
-    // 이미 호출되므로 여기 한 곳만 갱신하면 된다.
-    function updateNavWatchBadge(n) {
-      document.querySelectorAll('.nav-watch-count').forEach(badge => {
-        badge.classList.remove('is-loading');
-        if (n > 0) { badge.textContent = `(${n})`; badge.hidden = false; }
-        else { badge.hidden = true; badge.textContent = ''; }
-      });
-    }
-
-    // restore()가 끝나기 전까지 배지 자리에 회전 스피너를 보여준다 - renderAll()이
-    // 모든 경로에서 반드시 updateNavWatchBadge()를 불러 is-loading을 지운다.
-    function setNavWatchBadgeLoading() {
-      document.querySelectorAll('.nav-watch-count').forEach(badge => {
-        badge.hidden = false;
-        badge.classList.add('is-loading');
-        badge.textContent = '';
-      });
-    }
-
-    return { enable, disable, sendTest, restore, remove, removeMany, toggleSelectAll, checked, watches: () => watches };
-  })();
-
-  document.getElementById('enable-push-btn')?.addEventListener('click', function () {
-    // 켜져 있으면(라벨이 "끄기") 누르는 것은 끄는 동작이다.
-    if (this.textContent === '끄기') {
-      Watch.disable();
+  /* ---- 목록 ---- */
+  function take(body) {
+    watches = (body.watches || []).slice().sort((a, b) => (a.target_date + nameOf(a)).localeCompare(b.target_date + nameOf(b)));
+    if (!watches.length) picking = false;
+    picked = new Set([...picked].filter(k => watches.some(w => keyOf(w) === k)));
+    paintPower(Push.isOn() ? 'on' : 'off');
+    Push.setBadge(watches.length);
+    paintList();
+  }
+  function paintList() {
+    document.body.classList.toggle('picking', picking);
+    $id('pickbar').hidden = !picking;
+    $id('pick-off').textContent = picked.size ? `${picked.size}건 알림 끄기` : '끌 배를 골라주세요';
+    $id('pick-off').disabled = !picked.size;
+    if (!watches.length) {
+      list.innerHTML = `<div class="empty"><b>걸어 둔 알림이 없어요</b>예약현황에서 마감된 배를 누르면<br>자리가 났을 때 알림을 받을 수 있어요<br><a class="pri" href="{{ url_for('views.status') }}">예약현황 보러 가기</a></div>`;
       return;
     }
-    Watch.enable();
+    const had = list.contains(document.activeElement) ? document.activeElement.dataset.key : '', days = [...new Set(watches.map(w => w.target_date))];
+    list.innerHTML = `<div class="lh"><b>기다리는 배 <em>${watches.length}</em></b>${picking ? `<button type="button" class="tb" data-all>${picked.size === watches.length ? '모두 해제' : '모두 고르기'}</button>` : watches.length > 1 ? '<button type="button" class="tb" data-pick>골라 끄기</button>' : ''}</div>` + days.map(d => {
+      const n = dday(d);
+      return `<h2 class="dh">${UI.dateLabel(d)}<span class="${n <= 3 ? 'soon' : ''}">${n === 0 ? '오늘' : n > 0 ? `${n}일 남음` : '지난 날짜'}</span></h2><div class="rows">${watches.filter(w => w.target_date === d).map(w => {
+        const [cls, text] = stateOf(w), k = keyOf(w), fish = UI.fishTags(w.fish, 3);
+        return `<button type="button" class="r" data-key="${UI.esc(k)}"${picking ? ` role="checkbox" aria-checked="${picked.has(k)}"` : ''}>${picking ? `<span class="tick">${UI.icon('ok')}</span>` : ''}<span class="t"><b>${UI.esc(nameOf(w))}</b>${fish ? `<span class="fishes">${fish}</span>` : ''}<small>${UI.esc([w.region, w.port].filter(Boolean).join(' '))}${w.last_checked_at ? `, ${UI.ago(w.last_checked_at)} 확인` : ''}</small></span><em class="${cls}">${text}</em></button>`;
+      }).join('')}</div>`;
+    }).join('');
+    if (had) [...list.querySelectorAll('[data-key]')].find(b => b.dataset.key === had)?.focus({ preventScroll: true });
+  }
+  list.addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if ('pick' in t.dataset) { picking = true; picked.clear(); paintList(); }
+    else if ('all' in t.dataset) { picked = picked.size === watches.length ? new Set() : new Set(watches.map(keyOf)); paintList(); }
+    else if (picking) { if (!picked.delete(t.dataset.key)) picked.add(t.dataset.key); paintList(); }
+    else openWatch(watches.find(w => keyOf(w) === t.dataset.key));
   });
-  document.getElementById('test-push-btn')?.addEventListener('click', () => Watch.sendTest());
-  document.getElementById('select-all-btn')?.addEventListener('click', () => Watch.toggleSelectAll());
-  document.getElementById('delete-selected-btn')?.addEventListener('click', async function () {
-    const items = Watch.watches().filter(w => Watch.checked.has(`${w.boat_id}|${w.ship_name}|${w.target_date}`));
-    if (!items.length) return;
-    const ok = await showConfirm(`선택한 ${items.length}건의 알림을 해제하시겠습니까?`, { confirmText: '해제', danger: true });
-    if (!ok) return;
-    Watch.removeMany(items, [this]);
+  $id('pick-cancel').addEventListener('click', () => { picking = false; picked.clear(); paintList(); });
+  $id('pick-off').addEventListener('click', async e => {
+    const items = watches.filter(w => picked.has(keyOf(w)));
+    if (!(await showConfirm(`${items.length}건의 알림을 끌까요?`, { confirmText: '끄기', danger: true }))) return;
+    e.target.disabled = true; e.target.innerHTML = BUSY('끄는 중');
+    picking = !(await removeAll(items)) && picking;
+    paintList();
   });
 
-  Watch.restore();
+  // 알림을 끄고 서버 목록을 다시 받는다(일부만 실패해도 실제 상태를 보여준다). 모두 꺼졌으면 true.
+  async function removeAll(items) {
+    try {
+      const done = await Promise.all(items.map(w => Push.send('/api/watches', 'DELETE', { boat_id: w.boat_id, ship_name: w.ship_name, target_date: w.target_date }).then(r => r.ok && r.body.removed !== false, () => false)));
+      take(await Push.list());
+      const bad = done.filter(ok => !ok).length;
+      if (bad) showToast(`${bad}건은 끄지 못했어요. 잠시 후 다시 시도해주세요.`, { type: 'error' });
+      return !bad;
+    } catch (err) { console.warn(err); showToast('연결이 끊겼어요. 다시 시도해주세요.', { type: 'error' }); return false; }
+  }
+  async function undo(w) {
+    try {
+      const r = await Push.send('/api/watches', 'POST', { boat_id: w.boat_id, ship_name: w.ship_name, target_date: w.target_date });
+      if (!r.ok) { showToast(r.body.error || '되돌리지 못했어요. 예약현황에서 다시 켜주세요.', { type: 'error' }); return; }
+      take(r.body);
+      showToast(`${nameOf(w)} 알림을 다시 켰어요`, { type: 'success' });
+    } catch (err) { showToast('연결이 끊겼어요. 다시 시도해주세요.', { type: 'error' }); }
+  }
+
+  /* ---- 배 하나 ---- */
+  const at = s => { const t = new Date(/[Zz+]/.test(s) ? s : s + 'Z'); return `${t.getMonth() + 1}/${t.getDate()} ${UI.pad(t.getHours())}:${UI.pad(t.getMinutes())}`; };
+  const seats = h => h.available == null ? '확인 전' : h.available ? `${h.available}자리` : '마감';
+  const mine = w => (history || []).filter(h => h.boat_id === w.boat_id && h.ship_name === w.ship_name && h.target_date === w.target_date);
+  function openWatch(w) {
+    const [cls, , say] = stateOf(w), logs = mine(w).slice(0, 6), open = w.status === 'open';
+    const el = UI.sheet(UI.head(nameOf(w), [w.region, w.port].filter(Boolean).join(' ')) + `<div class="num ${cls}">${open ? (w.available != null ? `<b>${w.available}</b>자리 남았어요` : '자리가 있어요') : say}</div>` +
+      (w.fish ? `<div class="fishes" style="margin:0 4px 16px">${UI.fishTags(w.fish)}</div>` : '') +
+      `<dl class="dl"><dt>날짜</dt><dd>${UI.dateLabel(w.target_date)}</dd>${UI.mulddae(w.target_date, w.region) ? `<dt>물때</dt><dd>${UI.mulddae(w.target_date, w.region)}</dd>` : ''}${w.last_checked_at ? `<dt>마지막 확인</dt><dd>${UI.ago(w.last_checked_at)}</dd>` : ''}</dl>` +
+      (w.url ? `<a class="pri" href="${UI.esc(w.url)}" target="_blank" rel="noopener noreferrer">${open ? '예약하러 가기' : '예약 사이트 보기'}</a>` : '') +
+      '<div class="act"><button type="button" class="sec" data-off>이 알림 끄기</button></div>' +
+      (logs.length ? `<h3 class="sh3">최근 확인 기록</h3><div class="log">${logs.map(h => `<time>${at(h.checked_at)}</time><span></span><b class="${h.changed ? 'ch' : ''}">${seats(h)}${h.changed ? ' 바뀜' : ''}</b>`).join('')}</div>` : ''), { label: nameOf(w) });
+    el.onclick = async e => {
+      const t = e.target.closest('[data-off]');
+      if (!t) return;
+      t.disabled = true; t.innerHTML = '<i class="spin"></i>&nbsp;끄는 중';
+      const ok = await removeAll([w]);
+      if (el.contains(t)) { if (ok) UI.close(); else { t.disabled = false; t.textContent = '이 알림 끄기'; } }
+      if (ok) showToast(`${nameOf(w)} 알림을 껐어요`, { action: { label: '되돌리기', onClick: () => undo(w) } });
+    };
+  }
+
+  /* ---- 확인 기록(최근 2일): 시스템이 언제 이 배들을 실제로 확인했는지 ---- */
+  async function loadHistory() {
+    try { history = ((await Push.list('/api/watches/history')).history || []).sort((a, b) => (b.checked_at || '').localeCompare(a.checked_at || '')); }
+    catch (e) { console.warn('확인 기록 조회 실패', e); }
+  }
+  $id('log-btn').addEventListener('click', async () => {
+    const title = UI.head('최근 확인 기록', '이틀 동안 자리를 확인한 시각이에요');
+    const el = UI.sheet(title + '<div class="empty"><i class="spin"></i></div>', { label: '최근 확인 기록', wide: true }), box = el.querySelector('.empty');
+    el.onclick = null;
+    history = null;
+    await loadHistory();
+    if (!el.contains(box)) return;
+    if (!history) box.innerHTML = '<b>기록을 불러오지 못했어요</b>잠시 후 다시 열어주세요';
+    else if (!history.length) box.innerHTML = '<b>아직 기록이 없어요</b>알림을 걸면 확인할 때마다 여기에 쌓여요';
+    else box.outerHTML = `<div class="log all">${history.map(h => `<time>${at(h.checked_at)}</time><b>${UI.esc(nameOf(h))}</b><span>${Number(h.target_date.slice(5, 7))}/${Number(h.target_date.slice(8))}</span><b class="${h.changed ? 'ch' : ''}">${seats(h)}${h.changed ? ' 바뀜' : ''}</b>`).join('')}</div>`;
+  });
+
+  async function start() {
+    paintPower('check');
+    list.innerHTML = '<div class="empty"><i class="spin"></i></div>';
+    try { const body = await Push.restore(); take(body || { watches: [] }); if (body) loadHistory(); }
+    catch (e) { console.warn('감시 목록 조회 실패', e); paintPower('lost'); list.innerHTML = ''; }
+  }
+  start();
 });
 </script>
 {% endblock %}

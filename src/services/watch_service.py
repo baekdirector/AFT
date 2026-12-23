@@ -158,6 +158,9 @@ def serialize_watches(watches: list[Watch]) -> list[dict]:
         d['available'] = snap.available if snap else None
         d['display_status'] = snap.display_status if snap else None
         d['url'] = (snap.source_url if snap and snap.source_url else None) or (w.boat.url if w.boat else None)
+        d['fish'] = snap.fish if snap else None
+        d['region'] = w.boat.city if w.boat else None
+        d['port'] = w.boat.port if w.boat else None
         result.append(d)
     return result
 

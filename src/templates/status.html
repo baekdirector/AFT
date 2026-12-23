@@ -6,7 +6,7 @@
 
   <main>
     <!-- ① 언제, 어디로: 여기서 고르고 조회를 눌러야 그때 예약 사이트에 물어보러 간다 -->
-    <form id="status-form" class="pick" method="get" action="{{ url_for('views.status') }}">
+    <form id="status-form" class="pick split" method="get" action="{{ url_for('views.status') }}">
       {{ form.csrf_token }}
       <!-- 값은 모두 숨은 칸에 있고(서버 계약 그대로), 화면의 날짜 칸·지도·칩은 이 값을 바꾸기만 한다. -->
       <input type="hidden" id="date" value="{% if year and month and day %}{{ year }}-{{ '%02d'|format(month) }}-{{ '%02d'|format(day) }}{% endif %}">
@@ -49,9 +49,9 @@
         <div><h1 id="results-title" tabindex="-1"></h1><small id="results-where"></small></div>
         <button type="button" class="tb" id="run-btn"></button>
       </div>
-      <div class="sum"><p>자리 있는 배 <em id="open-count">0척</em></p><small id="results-meta"></small></div>
-      <div class="prog" id="prog"><i></i></div>
+      <div class="sum"><p>자리 있는 배 <em id="open-count">0척</em></p><small id="results-meta"></small><div class="prog" id="prog"><i></i></div></div>
       <p id="missing-notice" class="missing" hidden><span id="missing-text"></span><button type="button" class="tb" id="retry-missing-btn">다시 받기</button></p>
+      <div class="chips fishbar" id="fishbar" role="group" aria-label="어종으로 추리기"></div>
       <div class="chips jump" id="jump" role="group" aria-label="결과 추리기와 지역 이동"></div>
       <div id="results-body" class="rl"></div>
       <!-- 화면낭독기용 진행 안내. 배가 도착할 때마다 바뀌는 숫자를 다 읽으면 시끄러워서
@@ -62,20 +62,6 @@
 
   {% with nav_kind = 'bottom' %}{% include '_site_nav.html' %}{% endwith %}
 
-  <!-- 날씨/물때 팝업 모달 -->
-  <div id="weather-popup" class="weather-popup">
-    <div class="popup-content">
-      <div class="popup-header">
-        <h3 id="popup-title">날씨/물때 정보</h3>
-        <button type="button" class="popup-close" onclick="closeWeatherPopup()" aria-label="닫기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
-      </div>
-      <div class="popup-body">
-        <div id="popup-weather-content">
-
-        </div>
-      </div>
-    </div>
-  </div>
   <!-- 금어기·해제일 정보 팝업. 수산자원관리법 시행령 [별표 1] 원문(사용자 제공
        PDF 3종 대조) 기준 - 순수 참고용 정적 데이터, 서버 왕복 없이 클라이언트에서
        바로 계산해 그린다(BAN_SPECIES/banStatus, 아래 스크립트). -->
@@ -123,16 +109,18 @@
   </div>
 </div>
 {% include '_ui_kit.html' %}
+{% include '_push.html' %}
+{% include '_tide.html' %}
 
 <style>
 /* ① 고르기 */
 .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 0 20px; }
 .ymd { display: grid; grid-template-columns: 1.35fr 1fr 1fr 52px; gap: 8px; padding: 14px 16px 0; }
-.ymd label, .ymd > button { height: 58px; border-radius: 16px; background: var(--soft); display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 15px; color: var(--sub); }
-.ymd input { border: 0; background: none; outline: 0 !important; text-align: right; font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; height: 100%; width: 28px; padding: 0; border-radius: 0; }
-.ymd .y input { width: 52px; }
+.ymd label, .ymd > button { height: 58px; border-radius: 16px; background: var(--ac-soft); display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 15px; color: var(--sub); }
+.ymd input { border: 0; background: none; outline: 0 !important; text-align: right; font-size: 22px; font-weight: 700; color: var(--ac-deep); letter-spacing: -.02em; height: 100%; width: 28px; padding: 0; border-radius: 0; }
+.ymd .y input { width: 57px; }
 .ymd label:focus-within { outline: 2px solid var(--ac); background: #fff; }
-.ymd > button { background: var(--ac-soft); color: var(--ac); }
+.ymd > button { background: var(--ac); color: #fff; }
 .ymd.bad label { background: #fdeeee; }
 .info { margin: 0; padding: 10px 20px 0; font-size: 15px; color: var(--sub); min-height: 32px; } .info b { color: var(--ink); font-weight: 600; } .info.bad { color: var(--hot-deep); }
 .info .hol { color: var(--hot-deep); }
@@ -140,28 +128,25 @@
 .got { padding: 0 16px 16px; } .got p { margin: 0 4px 10px; font-size: 15px; color: var(--sub); } .got div { display: flex; flex-wrap: wrap; gap: 8px; }
 .got button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 14px; border-radius: 14px; background: var(--ac-soft); color: var(--ac-deep); font-weight: 600; font-size: 15px; } .got svg.i { width: 16px; height: 16px; }
 .go { position: sticky; bottom: var(--aft-bottom-bar); z-index: 5; padding: 10px 16px 12px; background: #fff; }
-/* 달력 */
-.cm { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; } .cm b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
-.cm button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; } .cm button:disabled { color: #c3cad4; cursor: default; }
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; row-gap: 2px; } .cal > span { font-size: 13px; color: var(--sub); padding: 4px 0 6px; }
-.cal button { height: 54px; border-radius: 16px; text-align: center; font-size: 17px; font-weight: 600; line-height: 1.2; } .cal small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
-.cal .sun { color: var(--hot); } .cal .satd { color: var(--ac-deep); } .cal button:disabled { color: #a3acb8; font-weight: 400; cursor: default; } .cal button:disabled small { visibility: hidden; }
-.cal [aria-pressed=true] { background: var(--ac); } .cal [aria-pressed=true], .cal [aria-pressed=true] small { color: #fff; }
-.note { margin: 12px 4px 0; font-size: 14px; color: var(--sub); }
 /* ② 결과 */
 .rt { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; background: #fff; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px 8px; }
 .rt > div { flex: 1; min-width: 0; } .rt h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; outline: 0; } .rt small { display: block; font-size: 14px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sum { padding: 10px 20px 0; } .sum p { margin: 0; font-size: 25px; font-weight: 700; letter-spacing: -.03em; line-height: 1.3; } .sum em { font-style: normal; color: var(--ac); } .sum small { display: block; font-size: 15px; color: var(--sub); margin-top: 2px; }
-.prog { height: 4px; border-radius: 4px; margin: 12px 20px 0; background: var(--line); overflow: hidden; } .prog i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--ac); transition: width .4s; }
+.sum { margin: 8px 12px 0; padding: 18px 20px 20px; border-radius: 24px; background: var(--grad); color: #fff; } .sum p { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .sum em { font-style: normal; font-size: 38px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; } .sum small { display: block; font-size: 15px; margin-top: 2px; }
+.prog { height: 6px; border-radius: 6px; margin-top: 12px; background: #ffffff40; overflow: hidden; } .prog i { display: block; height: 100%; width: 0; border-radius: 6px; background: #fff; transition: width .4s; }
+/* 어종 줄: 이 날짜에 자리 있는 배를 어종으로 바로 추린다 */
+.fishbar { padding: 14px 16px 0; min-height: 58px; } .fishbar > button { display: flex; align-items: center; gap: 6px; background: var(--fb); color: var(--ff); box-shadow: none; font-size: 16px; font-weight: 700; } .fishbar b { font-weight: 700; opacity: .85; }
+.fishbar > button[aria-pressed=true] { background: var(--ff); color: #fff; } .fishbar > button svg.i { width: 18px; height: 18px; stroke-width: 2.6; margin-left: -4px; }
 .missing { display: flex; align-items: center; gap: 12px; margin: 14px 16px 0; padding: 10px 10px 10px 16px; border-radius: 16px; background: #fdeeee; font-size: 15px; } .missing span { flex: 1; } .missing .tb { background: #fff; }
 .jump { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 60px); z-index: 5; background: #fff; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
-.jump > button[data-jump] { background: var(--soft); box-shadow: none; } .jump b { font-weight: 700; color: var(--ac-deep); margin-left: 5px; }
-.rl { padding: 0 12px 28px; } .rl h2 { margin: 0; padding: 22px 8px 6px; font-size: 16px; font-weight: 700; letter-spacing: -.01em; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 122px); } .rl h2 small { font-size: 14px; font-weight: 400; color: var(--sub); margin-left: 6px; }
+.jump > button[data-jump] { background: var(--soft); box-shadow: none; } .jump > button[data-jump].south b { color: var(--teal-deep); } .jump b { font-weight: 700; color: var(--ac-deep); margin-left: 5px; }
+.rl { padding: 0 12px 28px; } .rl h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 24px 8px 6px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 122px); } .rl h2 small { padding: 3px 9px; border-radius: 9px; background: var(--ac-soft); font-size: 14px; font-weight: 600; color: var(--ac-deep); letter-spacing: 0; } .rl h2.south small { background: var(--teal-soft); color: var(--teal-deep); }
 .co { margin: 8px 8px 0; font-size: 14px; color: var(--sub); }
 .nil { margin: 0; padding: 8px; font-size: 15px; color: var(--sub); }
 .s { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 9px 8px !important; border-radius: 16px; font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
 .s .t { flex: 1; min-width: 0; } .s .t span, .s small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .s small { font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
 .s em { font-style: normal; flex: none; font-size: 15px; font-weight: 500; color: var(--sub); }
+.s .t .fishes { display: flex; flex-wrap: nowrap; margin: 5px 0 4px; } .s .t .fishes .fish { display: inline-flex; overflow: visible; }
+.s.ok { min-height: 84px; font-size: 18px; font-weight: 700; }
 .s.ok em { font-size: 16px; font-weight: 600; color: var(--ac); } .s.ok em b { font-size: 27px; font-weight: 700; letter-spacing: -.03em; margin-right: 1px; } .s.ok.few em { color: var(--hot); }
 .s.off { min-height: 50px; font-weight: 400; font-size: 16px; color: var(--sub); }
 .s em.bell { display: flex; align-items: center; gap: 4px; color: var(--ac-deep); font-weight: 600; } .s em.bell svg.i { width: 18px; height: 18px; }
@@ -175,146 +160,14 @@
   .rt { top: 69px; padding-top: 14px; } .jump { top: 133px; } .rl h2 { scroll-margin-top: 200px; }
 }
 @media (min-width: 900px) {
-  .pick { max-width: 1060px; margin: 0 auto; padding: 36px 28px; display: grid; grid-template-columns: 1fr 440px; grid-template-rows: auto auto 1fr; column-gap: 48px; }
-  .when { grid-column: 1; } .got { grid-column: 1; padding-top: 14px; } .go { grid-column: 1; position: static; }
-  .where { grid-column: 2; grid-row: 1 / span 3; } .where .map { border-radius: 24px; }
-  .quick { flex-wrap: wrap; } #bulk { padding: 14px 0; }
-  .hd { padding-top: 0; } .h1 { font-size: 29px; }
-  .result { max-width: 1060px; margin: 0 auto; padding: 0 28px; }
-  .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); column-gap: 20px; align-items: start; }
+  .pick { grid-template-rows: auto auto 1fr; }
+  .where { grid-column: 1; grid-row: 1 / span 3; } .when, .got, .go { grid-column: 2; } .got { padding: 14px 0 0; } .go { position: static; padding: 20px 0 0; }
+  .hd { padding: 12px 0 0 4px; } .ymd { padding: 18px 0 0; } .info { padding-left: 4px; } .quick { flex-wrap: wrap; padding: 10px 0 0; } #bulk { padding: 14px 0; }
+  .h1 { font-size: 31px; } .ymd label, .ymd > button { height: 66px; } .ymd input { font-size: 25px; width: 34px; } .ymd .y input { width: 62px; }
+  .result { max-width: 1440px; margin: 0 auto; padding: 0 28px; }
+  .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); column-gap: 20px; align-items: start; }
 }
 @media (prefers-reduced-motion: reduce) { .pop .s { animation: none; } }
-
-/* 날씨/물때 팝업 (원본 유지, 색만 토큰화) */
-.weather-popup {
-  display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-  background: rgba(0,0,0,0.5); z-index: 10000; overflow: auto;
-}
-.popup-content {
-  position: relative; margin: 32px auto; max-width: 96vw; width: 1300px; background: #fff;
-  border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); max-height: 92vh; overflow: visible;
-}
-.popup-header {
-  background: #fff; color: var(--ink); padding: 20px;
-  border-radius: 18px 18px 0 0; display: flex; justify-content: space-between; align-items: center;
-}
-.popup-header h3 { margin: 0; font-size: 22px; font-weight: 750; }
-.popup-close {
-  background: none; border: none; color: #fff; font-size: 24px; cursor: pointer; padding: 0;
-  width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
-}
-.popup-body { padding: 0; max-height: none; overflow: visible; }
-.popup-loading { text-align: center; padding: 40px; color: var(--ink-soft); }
-.popup-error { text-align: center; padding: 40px; color: oklch(0.55 0.18 25); }
-
-/* 날씨/물때 자체 위젯 - 예전엔 바다타임 그래프 페이지를 iframe으로 그대로
-   띄웠는데, cross-origin이라 안쪽 LNB를 못 지우고 패널 크기도 못 바꿨다
-   (사용자 제보). services.badatime_parser.GraphPageParser가 뽑아준 원시
-   데이터만으로 우리 마크업으로 새로 그린다. 디자인은 Claude Design
-   "선박 관리 v2"/"날씨 물때" 프로젝트의 날씨·물때 팝업을 그대로 옮겼다
-   (카드 3종 + 시간대별 표 + 윈디) - 색상 토큰도 그 디자인이 쓰는 값을
-   그대로 재사용한다. */
-.tide-widget { height: calc(92vh - 76px); overflow-y: auto; padding: 18px 22px; box-sizing: border-box; background: oklch(0.985 0.004 240); }
-.tide-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(252px, 1fr)); gap: 10px; margin-bottom: 11px; align-items: start; }
-
-.tide-hero {
-  position: relative; overflow: hidden; border-radius: 16px; padding: 15px 16px; color: #fff;
-  background: var(--ink);
-}
-.tide-hero-glow {
-  position: absolute; top: -28px; right: -22px; width: 130px; height: 130px; border-radius: 99px;
-  background: radial-gradient(circle, rgba(140,220,235,0.22), rgba(140,220,235,0) 70%);
-}
-.tide-hero-top { position: relative; display: flex; align-items: center; gap: 10px; }
-.tide-hero-moon { width: 36px; height: 36px; flex: none; border-radius: 99px; background: oklch(1 0 0 / 0.14); display: grid; place-items: center; font-size: 18px; line-height: 1; }
-.tide-hero-name-row { display: flex; align-items: baseline; gap: 5px; }
-.tide-hero-name { font-size: 24px; font-weight: 820; letter-spacing: -1.1px; line-height: 1; white-space: nowrap; }
-.tide-hero-label { font-size: 13px; font-weight: 640; opacity: 0.8; white-space: nowrap; }
-.tide-hero-phase { font-size: 13px; font-weight: 600; opacity: 0.82; margin-top: 3px; white-space: nowrap; }
-.tide-hero-flow { position: relative; margin-top: 13px; }
-.tide-flow-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.tide-flow-label { flex: none; font-size: 13px; font-weight: 640; opacity: 0.8; white-space: nowrap; }
-.tide-flow-grade { flex: none; font-size: 13px; font-weight: 800; letter-spacing: 0.3px; padding: 3px 8px; border-radius: 7px; white-space: nowrap; color: #fff; }
-.tide-flow-pct { font-size: 15px; font-weight: 800; letter-spacing: -0.5px; white-space: nowrap; }
-.tide-flow-track { height: 8px; border-radius: 99px; background: oklch(1 0 0 / 0.16); overflow: hidden; }
-.tide-flow-fill { height: 100%; border-radius: 99px; }
-.tide-flow-hint { font-size: 13px; font-weight: 620; line-height: 1.55; opacity: 0.82; margin-top: 8px; }
-
-.tide-card { border-radius: 16px; padding: 14px 15px; background: #fff; border: 1px solid oklch(0.925 0.008 240); }
-.tide-card-title { font-size: 13px; font-weight: 740; letter-spacing: 0.2px; color: oklch(0.5 0.015 250); margin-bottom: 10px; }
-.tide-events { display: flex; flex-direction: column; gap: 5px; }
-.tide-event-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 11px; }
-.tide-event-tag { flex: none; font-size: 13px; font-weight: 780; padding: 4px 8px; border-radius: 7px; white-space: nowrap; color: #fff; }
-.tide-event-time { font-size: 14px; font-weight: 800; letter-spacing: -0.4px; white-space: nowrap; }
-.tide-event-level { font-size: 13px; font-weight: 660; color: oklch(0.5 0.015 250); white-space: nowrap; }
-.tide-event-delta { margin-left: auto; flex: none; font-size: 13px; font-weight: 760; white-space: nowrap; }
-
-.tide-sea-row { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 11px; margin-bottom: 7px; }
-.tide-sea-icon { font-size: 15px; line-height: 1; flex: none; }
-.tide-sea-label { font-size: 13px; font-weight: 680; color: oklch(0.5 0.015 250); white-space: nowrap; }
-.tide-sea-value { font-size: 13.5px; font-weight: 800; letter-spacing: -0.4px; white-space: nowrap; }
-.tide-sea-badge { margin-left: auto; flex: none; font-size: 13px; font-weight: 780; padding: 4px 9px; border-radius: 99px; white-space: nowrap; color: #fff; }
-.tide-sunmoon { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.tide-sunmoon-item { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 11px; }
-.tide-sunmoon-icon { font-size: 13px; line-height: 1; flex: none; }
-.tide-sunmoon-label { font-size: 13px; font-weight: 680; color: oklch(0.5 0.015 250); white-space: nowrap; }
-.tide-sunmoon-time { font-size: 13px; font-weight: 790; letter-spacing: -0.3px; white-space: nowrap; }
-
-.tide-table-card { background: #fff; border: 1px solid oklch(0.925 0.008 240); border-radius: 16px; overflow: hidden; margin-bottom: 11px; }
-.tide-table-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 13px 15px 10px; }
-.tide-table-title { font-size: 13px; font-weight: 780; letter-spacing: -0.4px; white-space: nowrap; }
-.tide-table-meta { font-size: 13px; font-weight: 640; color: oklch(0.6 0.015 250); white-space: nowrap; }
-.tide-table-scroll { overflow-x: auto; overflow-y: hidden; }
-.tide-table-inner { min-width: 600px; }
-.tide-table-header-row {
-  display: grid; grid-template-columns: 56px 104px 56px 112px 78px; gap: 10px; padding: 8px 15px;
-  background: oklch(0.978 0.004 240); font-size: 13px; font-weight: 740; letter-spacing: 0.2px; color: oklch(0.5 0.015 250);
-}
-.tide-table-header-row.has-rain { grid-template-columns: 56px 104px 56px 112px 70px 64px; }
-.tide-hour-row {
-  display: grid; grid-template-columns: 56px 104px 56px 112px 78px; gap: 10px; align-items: center; padding: 9px 15px;
-  border-top: 1px solid oklch(0.965 0.006 240); font-size: 13px;
-}
-.tide-hour-row.has-rain { grid-template-columns: 56px 104px 56px 112px 70px 64px; }
-.tide-hour-row:nth-child(even) { background: oklch(0.99 0.002 240); }
-.tide-hour-time { font-size: 13px; font-weight: 740; white-space: nowrap; }
-.tide-hour-weather { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
-.tide-hour-weather img { width: 18px; height: 18px; flex: none; }
-.tide-hour-weather span { font-size: 13px; font-weight: 660; color: oklch(0.46 0.015 250); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tide-hour-temp { font-size: 13.5px; font-weight: 790; letter-spacing: -0.4px; text-align: right; white-space: nowrap; }
-.tide-hour-wind { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.tide-hour-wind-arrow { flex: none; display: inline-block; font-size: 13px; line-height: 1; }
-.tide-hour-wind-dir { font-size: 13px; font-weight: 700; white-space: nowrap; }
-.tide-hour-wind-speed { font-size: 13px; font-weight: 740; padding: 2px 7px; border-radius: 99px; white-space: nowrap; color: #fff; }
-.tide-hour-wave { text-align: right; font-size: 13px; font-weight: 770; white-space: nowrap; }
-.tide-hour-rain { text-align: right; font-size: 13px; font-weight: 660; color: oklch(0.5 0.015 250); white-space: nowrap; }
-
-.tide-windy-card { background: #fff; border: 1px solid oklch(0.925 0.008 240); border-radius: 16px; overflow: hidden; }
-.tide-windy-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 13px 15px 11px; }
-.tide-windy-title { font-size: 13px; font-weight: 780; letter-spacing: -0.4px; white-space: nowrap; }
-.tide-windy-tabs { display: flex; gap: 2px; padding: 3px; background: oklch(0.945 0.006 240); border-radius: 10px; flex: none; margin-left: auto; }
-.tide-windy-tab { height: 30px; padding: 0 13px; border-radius: 8px; border: none; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; background: transparent; color: oklch(0.5 0.015 250); }
-.tide-windy-tab.active { background: #fff; color: oklch(0.26 0.02 250); box-shadow: 0 1px 3px oklch(0.4 0.02 240 / 0.16); }
-.tide-windy-frame-wrap { height: clamp(240px, 34vw, 340px); background: oklch(0.3 0.05 250); }
-.tide-windy-frame-wrap iframe { width: 100%; height: 100%; border: none; display: block; }
-.tide-windy-missing { padding: 30px 15px; text-align: center; color: oklch(0.5 0.015 250); font-size: 13px; }
-
-@media (max-width: 900px) {
-  .tide-widget { height: 80vh; }
-}
-
-@media (max-width: 768px) {
-  .header-nav { display: none; }
-  .aux-links { order: 2; }
-  .results-grid { grid-template-columns: 1fr; }
-  .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .stats-grid.has-unknown { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .stat-card { padding: 10px 11px; border-radius: 14px; }
-  .stat-value { font-size: 21px; }
-  .popup-content { max-width: 98vw; margin: 16px auto; border-radius: 12px; }
-  .popup-header { padding: 14px; border-radius: 12px 12px 0 0; }
-  .popup-header h3 { font-size: 17px; }
-}
 
 /* ====== 금어기 · 해제일 정보 팝업 ====== */
 .ban-popup {
@@ -463,17 +316,10 @@
 }
 
 /* 닫기 버튼과 팝업 모서리를 시트와 같게 */
-.popup-close, .ban-popup-close { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--sub); display: grid; place-items: center; flex: none; }
-.popup-close:hover, .ban-popup-close:hover { background: var(--soft); }
-.popup-close svg.i, .ban-popup-close svg.i { width: 22px; height: 22px; }
-.popup-content { border-radius: 26px; overflow: hidden; }
-@media (max-width: 600px) {
-  /* 시간별 표가 옆으로 밀지 않아도 한눈에 들어오게 (비 열이 있는 날만 옆으로 민다) */
-  .tide-table-header-row:not(.has-rain), .tide-hour-row:not(.has-rain) { grid-template-columns: 38px minmax(0, 1fr) 36px 106px 46px; gap: 8px; padding-left: 12px; padding-right: 12px; }
-  .tide-table-inner:not(:has(.has-rain)) { min-width: 0; }
-  .tide-hour-weather span { white-space: normal; line-height: 1.25; }
-}
-.popup-header h3, .ban-popup-head-text h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.ban-popup-close { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--sub); display: grid; place-items: center; flex: none; }
+.ban-popup-close:hover { background: var(--soft); }
+.ban-popup-close svg.i { width: 22px; height: 22px; }
+.ban-popup-head-text h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 </style>
 
 <script>
@@ -533,27 +379,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   $id('quick').addEventListener('click', e => { const t = e.target.closest('[data-day]'); if (t) { setDate(t.dataset.day); $id('quick').querySelector(`[data-day="${t.dataset.day}"]`).focus(); } });
 
-  function openCalendar(ym) {
-    const [y, m] = ym.split('-').map(Number), count = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay();
-    const move = n => UI.iso(new Date(y, m - 1 + n, 1)).slice(0, 7);
-    const days = Array.from({ length: count }, (_, i) => {
-      const s = `${ym}-${UI.pad(i + 1)}`, w = (lead + i) % 7, hol = KR_HOLIDAYS[s], tide = UI.mulddae(s, '인천');
-      return `<button type="button" data-day="${s}" class="${w === 0 || hol ? 'sun' : w === 6 ? 'satd' : ''}" aria-pressed="${s === dateInput.value}" aria-label="${UI.dateLabel(s, true)}${hol ? ' ' + UI.esc(hol) : ''} ${tide}"${s < today || s > lastDay ? ' disabled' : ''}>${i + 1}<small>${tide || '&nbsp;'}</small></button>`;
-    }).join('');
-    const el = UI.sheet(UI.head('날짜 고르기') +
-      `<div class="cm"><button type="button" data-move="${move(-1)}" aria-label="이전 달"${ym <= today.slice(0, 7) ? ' disabled' : ''}>${UI.icon('left')}</button><b aria-live="polite">${y}년 ${m}월</b><button type="button" data-move="${move(1)}" aria-label="다음 달"${ym >= lastDay.slice(0, 7) ? ' disabled' : ''}>${UI.icon('right')}</button></div>` +
-      `<div class="cal">${[...'일월화수목금토'].map(w => `<span>${w}</span>`).join('')}${'<i></i>'.repeat(lead)}${days}</div><p class="note">물때는 서해 기준이에요. 날짜를 고르면 남해 물때도 함께 나와요.</p>`, { label: '날짜 고르기' });
-    el.onclick = e => {
-      const t = e.target.closest('[data-move],[data-day]');
-      if (!t) return;
-      if (t.dataset.day) { setDate(t.dataset.day); UI.close(); return; }
-      const name = t.getAttribute('aria-label');
-      openCalendar(t.dataset.move);
-      const again = el.querySelector(`[aria-label="${name}"]`);
-      if (!again.disabled) again.focus();
-    };
-  }
-  $id('cal-btn').addEventListener('click', () => openCalendar((dateError ? today : dateInput.value).slice(0, 7)));
+  $id('cal-btn').addEventListener('click', () => UI.calendar({ value: dateError ? today : dateInput.value, min: today, max: lastDay, holidays: KR_HOLIDAYS, onPick: s => { setDate(s); $id('cal-btn').focus(); } }));
 
   /* 지역. 값은 숨은 체크박스(name=regions)에 있다. 전부 고르면 '전체' 하나로 적어,
      나중에 새로 등록된 지역도 함께 조회되게 한다. */
@@ -616,10 +442,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (alive.length !== getSelectedRegions().length) setRegions(alive); else paintRegions();
   }
 
+  const wide = window.matchMedia('(min-width: 900px)');      // 넓은 화면은 바다를 위아래로 더 보여준다
+  wide.addEventListener('change', () => paintRegions());
   function paintRegions() {
     const on = getSelectedRegions(), boxes = boatBoxes(), focused = document.activeElement, coast = $id('coast'), bulk = $id('bulk');
     const hadPin = coast.contains(focused) && focused.dataset.region, hadBulk = bulk.contains(focused) && focused.dataset.all;
-    coast.innerHTML = UI.map(REGIONS, r => on.includes(r));
+    coast.innerHTML = wide.matches ? UI.map(REGIONS, r => on.includes(r), 72, 7) : UI.map(REGIONS, r => on.includes(r));
     const same = a => a.length === on.length && a.every(r => on.includes(r));
     const groups = [['전체', REGION_NAMES], ['서해 전체', REGION_NAMES.filter(r => !isSouth(r) && !UI.offMap([{ name: r }]).length)], ['남해 전체', REGION_NAMES.filter(isSouth)]].filter(g => g[1].length);
     bulk.innerHTML = groups.map(([t, a]) => `<button type="button" data-all="${UI.esc(a.join('|'))}" aria-pressed="${same(a)}">${t}</button>`).join('')
@@ -667,7 +495,6 @@ document.addEventListener('DOMContentLoaded', function () {
      로그인이 없으므로 사람을 가르는 키는 브라우저 푸시 구독 endpoint 하나다. 여기서는 배 한 척의
      알림을 켜고 끄기만 하고, 전체 목록과 알림 끄기·시험 발송은 /watches 가 맡는다. */
   const Watch = (function () {
-    let endpoint = null;          // 이 브라우저의 푸시 구독 주소
     let allWatches = [];          // 날짜 무관 전체 감시
     let ready = null;             // 구독 상태 확인(restore)이 끝나는 때
     // 예전엔 "현재 조회 날짜의 감시 키" Set을 applyServerState 가 호출될
@@ -700,7 +527,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function applyServerState(body) {
       allWatches = (body.watches || []).slice();
       paintWatches();
-      updateNavWatchBadge(allWatches.length);
+      Push.setBadge(allWatches.length);
     }
 
     // toggle() 전용 - applyServerState()처럼 allWatches 전체를 이 응답 하나로
@@ -730,178 +557,7 @@ document.addEventListener('DOMContentLoaded', function () {
         allWatches.splice(idx, 1);
       }
       paintWatches();
-      updateNavWatchBadge(allWatches.length);
-    }
-
-    // GNB "알림" 옆 개수 배지(상단 헤더 + 모바일 하단 탭바 둘 다 - 좁은 화면은
-    // 상단 header-nav 자체가 숨고 하단 탭바만 보이므로 둘 다 갱신해야 한다).
-    // 토글할 때마다(applyServerState가 불릴 때마다) 같이 갱신되므로 이 화면
-    // 안에서 감시를 켜고 꺼도 즉시 반영된다.
-    function updateNavWatchBadge(n) {
-      document.querySelectorAll('.nav-watch-count').forEach(badge => {
-        badge.classList.remove('is-loading');
-        if (n > 0) { badge.textContent = `(${n})`; badge.hidden = false; }
-        else { badge.hidden = true; badge.textContent = ''; }
-      });
-    }
-
-    // restore()가 끝나기 전까지 배지 자리에 회전 스피너를 보여준다 -
-    // updateNavWatchBadge()가 (성공/미구독/실패 어느 경로든) 반드시 뒤이어
-    // 불려서 is-loading을 지우므로 스피너가 영영 도는 일은 없다.
-    function setNavWatchBadgeLoading() {
-      document.querySelectorAll('.nav-watch-count').forEach(badge => {
-        badge.hidden = false;
-        badge.classList.add('is-loading');
-        badge.textContent = '';
-      });
-    }
-
-    // base64 공개키를 푸시 API 가 요구하는 Uint8Array 로 바꾼다
-    function urlBase64ToUint8Array(base64String) {
-      const padding = '='.repeat((4 - base64String.length % 4) % 4);
-      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-      const raw = atob(base64);
-      return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
-    }
-
-    // 이 기기(브라우저)의 고정 ID - 구독 endpoint가 서버 모르게 조용히
-    // 바뀌어도(알림 권한 재설정, 앱 데이터 초기화, 푸시 서비스 쪽 토큰 만료
-    // 등) 서버가 "같은 기기"임을 알아보고 기존 감시를 이어받게 하는
-    // 열쇠다(실측 버그: 어드민엔 감시가 여전히 활성으로 보이는데 정작 그
-    // 기기 화면은 "알림 꺼짐"으로 보였다 - endpoint만 신원으로 쓰던 게
-    // 원인). localStorage가 아니라 IndexedDB에 두는 이유: 서비스워커가
-    // pushsubscriptionchange를 받을 때(페이지가 열려있지 않을 수도 있다)도
-    // 같은 값을 읽어야 하는데, localStorage는 페이지 스크립트에서만 보이고
-    // 서비스워커에서는 접근할 수 없다.
-    function aftIdbOpen() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open('aft-device', 1);
-        req.onupgradeneeded = () => req.result.createObjectStore('kv');
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-    async function getOrCreateDeviceId() {
-      try {
-        const db = await aftIdbOpen();
-        const existing = await new Promise((resolve, reject) => {
-          const req = db.transaction('kv', 'readonly').objectStore('kv').get('device_id');
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-        if (existing) return existing;
-        const id = crypto.randomUUID ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction('kv', 'readwrite');
-          tx.objectStore('kv').put(id, 'device_id');
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
-        });
-        return id;
-      } catch (e) {
-        // IndexedDB를 못 쓰는 환경(사생활 보호 모드 등)이면 기기 식별을
-        // 포기한다 - endpoint 기반 동작(예전 방식)으로 그대로 저하될 뿐,
-        // 이 기능 자체가 없어도 알림 켜기/끄기는 정상 동작한다.
-        return null;
-      }
-    }
-
-    // 알림 이름(label)을 물어보고 서버에 등록한다 - device_id마저 사라지는
-    // 경우(기기를 통째로 바꾸거나 앱 데이터를 초기화)의 마지막 인계 수단이다
-    // (사용자 결정 - 계정 로그인 대신 "한 번에 한 기기만" 방식의 가벼운 인계
-    // 장치, watch_service.upsert_subscriber의 NameTakenError 참고).
-    // 이름이 이미 다른 기기에 등록돼 있으면 확인 후에만 그 자리를 이어받는다
-    // - 확인 없이 조용히 가로채면 동명이인/오타로 남의 감시를 볼 수 있다.
-    // null을 돌려주면 "사용자가 이름 입력을 취소했다"는 뜻이다(에러 아님).
-    async function subscribeWithName(sub, deviceId) {
-      // showPrompt/showConfirm(base_design.html) - 브라우저 기본
-      // prompt()/confirm()은 새 디자인과 이질적이라 쓰지 않는다(사용자
-      // 지적: "알림 팝업/다이얼로그는 항상 지금 룩앤필에 맞게").
-      let label = await showPrompt('향후 알림 관리를 위해\n알림 이름을 등록해주세요', {
-        placeholder: '예: 백알림, baek1',
-        defaultValue: localStorage.getItem('aft_notify_name') || '',
-        confirmText: '등록',
-      });
-      if (!label) return null;
-
-      let confirmTakeover = false;
-      for (;;) {
-        const resp = await fetch('/api/push/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...sub.toJSON(), device_id: deviceId, label, confirm_takeover: confirmTakeover })
-        });
-        const body = await resp.json();
-        if (resp.ok) {
-          localStorage.setItem('aft_notify_name', label);
-          return body;
-        }
-        if (body.error_code === 'NAME_TAKEN') {
-          const mine = await showConfirm(
-            `"${label}"은(는) 이미 등록된 이름입니다.\n본인이 맞으면 계속 진행해주세요.`,
-            { confirmText: '계속 진행', cancelText: '다른 이름 사용' }
-          );
-          if (mine) { confirmTakeover = true; continue; }
-          label = await showPrompt('다른 알림 이름을 입력해주세요', {
-            placeholder: '예: 백알림, baek1',
-            confirmText: '등록',
-          });
-          if (!label) return null;
-          confirmTakeover = false;
-          continue;
-        }
-        throw new Error(body.error || '알림 등록에 실패했습니다.');
-      }
-    }
-
-    // 알림을 켠다. 켜졌으면 true. 권한 요청·서비스워커 대기·서버 왕복이 이어져 눈에 띄게
-    // 걸릴 수 있어, 부르는 쪽(배 상세 시트)이 그동안 버튼에 도는 표시를 띄운다.
-    async function enable() {
-      try {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-          showToast('이 브라우저는 알림을 지원하지 않아요.', { type: 'error' });
-          return false;
-        }
-        const info = await (await fetch('/api/push/public-key')).json();
-        if (!info.configured) {
-          showToast('서버에 알림 키(VAPID)가 아직 설정되지 않았습니다.', { type: 'error' });
-          return false;
-        }
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          showToast('알림이 막혀 있어요. 브라우저 설정에서 이 사이트의 알림을 허용해주세요.', { type: 'error' });
-          return false;
-        }
-        const reg = await navigator.serviceWorker.ready;
-        let sub = await reg.pushManager.getSubscription();
-        let createdNewSubscription = false;
-        if (!sub) {
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(info.public_key)
-          });
-          createdNewSubscription = true;
-        }
-        const deviceId = await getOrCreateDeviceId();
-        const body = await subscribeWithName(sub, deviceId);
-        if (!body) {
-          // 이름 입력을 취소했다. 방금 새로 만든 구독이면 반드시 되돌린다 - 안 그러면 서버는
-          // 모르는 구독이 브라우저에만 남아, 다음에 열 때 restore()가 "이미 켜져 있다"고
-          // 착각해 이름도 없이 등록해버린다(실측 버그).
-          if (createdNewSubscription) {
-            try { await sub.unsubscribe(); } catch (e) { /* 무시 - 최선은 다했다 */ }
-          }
-          return false;
-        }
-        endpoint = sub.endpoint;
-        applyServerState(body);
-        return true;
-      } catch (e) {
-        console.warn('알림 켜기 실패', e);
-        showToast('알림을 켜지 못했어요. 잠시 후 다시 시도해주세요.', { type: 'error' });
-        return false;
-      }
+      Push.setBadge(allWatches.length);
     }
 
     // 서버 응답 전에 로컬 상태를 먼저 움직인다(그리고 실패 시 되돌린다).
@@ -918,7 +574,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                            && w.ship_name === stub.ship_name));
       }
       paintWatches();
-      updateNavWatchBadge(allWatches.length);
+      Push.setBadge(allWatches.length);
     }
 
     // 배 한 척의 알림을 켜거나 끈다. 아직 알림을 안 켠 기기면 켜는 것부터 한다.
@@ -926,20 +582,19 @@ document.addEventListener('DOMContentLoaded', function () {
     async function set(boatName, shipName, turningOn) {
       // 이미 구독한 기기인지 확인이 끝난 뒤에 판단한다(서비스워커가 안 뜨면 3초까지만)
       await Promise.race([ready, new Promise(done => setTimeout(done, 3000))]);
-      if (!endpoint && !(await enable())) return false;
+      if (!Push.isOn()) {
+        const body = await Push.enable();
+        if (!body) return false;
+        applyServerState(body);
+      }
       const k = key(boatName, shipName);
       const stub = { boat_id: null, boat_name: boatName, ship_name: shipName, target_date: currentDate() };
       // 누른 순간 화면을 먼저 바꾸고, 서버가 거절하거나 통신이 끊기면 되돌린다.
       // 켜진 것처럼 보이는데 실제로는 아닌 상태가 최악이다.
       applyLocal(turningOn, k, stub);
-      let resp, body;
+      let resp;
       try {
-        resp = await fetch('/api/watches', {
-          method: turningOn ? 'POST' : 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ endpoint, boat_name: boatName, ship_name: shipName, target_date: stub.target_date })
-        });
-        body = await resp.json();
+        resp = await Push.send('/api/watches', turningOn ? 'POST' : 'DELETE', { boat_name: boatName, ship_name: shipName, target_date: stub.target_date });
       } catch (e) {
         applyLocal(!turningOn, k, stub);
         showToast('연결이 끊겼어요. 다시 시도해주세요.', { type: 'error' });
@@ -947,43 +602,14 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       if (!resp.ok) {
         applyLocal(!turningOn, k, stub);
-        showToast(body.error || '알림을 바꾸지 못했어요. 잠시 후 다시 시도해주세요.', { type: 'error' });
+        showToast(resp.body.error || '알림을 바꾸지 못했어요. 잠시 후 다시 시도해주세요.', { type: 'error' });
         return false;
       }
-      patchWatch(turningOn, k, stub.target_date, body);
+      patchWatch(turningOn, k, stub.target_date, resp.body);
       return true;
     }
 
-    // 이미 구독한 브라우저면 화면을 열 때 조용히 상태를 복원한다.
-    async function restore() {
-      if (!('serviceWorker' in navigator)) return;
-      setNavWatchBadgeLoading();
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.getSubscription();
-        if (!sub) { updateNavWatchBadge(0); return; }
-        endpoint = sub.endpoint;
-        // 이 기기의 device_id를 서버에 조용히 재확인/백필한다(응답을
-        // 기다리지 않는다 - 실패해도 아래 감시 목록 조회와는 무관하다).
-        // device_id 컬럼이 새로 생겨서 과거 구독자는 전부 NULL인데, 브라우저가
-        // 나중에 이 구독을 조용히 회전시켰을 때(pushsubscriptionchange)
-        // service worker가 "같은 기기"임을 알아보려면 그 전에 이 기기의
-        // device_id가 서버 Subscriber 행에 미리 연결돼 있어야 한다.
-        getOrCreateDeviceId().then(deviceId => deviceId && fetch('/api/push/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...sub.toJSON(), device_id: deviceId })
-        })).catch(() => {});
-        const body = await (await fetch('/api/watches?endpoint=' +
-                                        encodeURIComponent(endpoint))).json();
-        applyServerState(body);
-      } catch (e) {
-        console.warn('감시 상태 복원 실패', e);
-        updateNavWatchBadge(0);
-      }
-    }
-
-    ready = restore();
+    ready = Push.restore().then(body => { if (body) applyServerState(body); }).catch(e => console.warn('감시 상태 복원 실패', e));
     return { isWatched, set };
   })();
 
@@ -996,28 +622,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let speciesFilter = new Set();      // 선택된 SPECIES_FILTERS.key 들
   const SOON_THRESHOLD = 3;
 
-  // 어종 필터 - 복수 선택 가능하고 선택한 어종 중 하나라도 걸리면 보여준다(OR). '자리 있는 배만'과는
-  // AND로 같이 적용된다.
-  //
-  // 원문 어종 텍스트 실측(캐시 데이터 확인) 예: "주꾸미, 갑오징어",
-  // "쭈꾸미/갑오징어 출조", "쭈&갑", "쭈&;갑출조", "쭈갑 출조~" - "주꾸미"
-  // 표준 표기와 "쭈꾸미" 낚시업계 표기가 섞여 쓰이고, "쭈갑"은 주꾸미+갑오징어
-  // 줄임말인데 사이에 &, ; 같은 구분자가 끼기도 해서 단순 부분일치("쭈갑"이라는
-  // 문자열 그대로 포함)만으로는 "쭈&갑"류를 놓친다. 그래서 "쭈" 뒤 2글자
-  // 이내에 "갑"이 나오면 줄임말로 보고 주꾸미/갑오징어 둘 다에 매치시킨다.
-  function isJjugapAbbrev(text) { return /쭈.{0,2}갑/.test(text); }
-
-  const SPECIES_FILTERS = [
-    { key: 'cuttlefish', label: '갑오징어', test: t => t.includes('갑오징어') || isJjugapAbbrev(t) },
-    { key: 'octopus', label: '문어', test: t => t.includes('문어') },
-    { key: 'webfoot_octopus', label: '주꾸미', test: t => t.includes('주꾸미') || t.includes('쭈꾸미') || isJjugapAbbrev(t) },
-    { key: 'rockfish', label: '우럭', test: t => t.includes('우럭') },
-    { key: 'flounder', label: '광어', test: t => t.includes('광어') || t.includes('넙치') },
-    { key: 'seabass', label: '농어', test: t => t.includes('농어') },
-    { key: 'red_seabream', label: '참돔', test: t => t.includes('참돔') },
-    { key: 'white_croaker', label: '백조기', test: t => t.includes('백조기') || t.includes('보구치') },
-    { key: 'croaker', label: '민어', test: t => t.includes('민어') },
-  ];
+  const SPECIES_FILTERS = UI.SPECIES;     // 여러 개를 고르면 그중 하나라도 잡는 배가 남는다
   // "05:30"/"17:00" -> "11.5시간". 자정을 넘기는 야간 운항 방어로 음수면
   // +24시간. 시간이 없으면 null.
   function shiptimeDurationText(row) {
@@ -1065,7 +670,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const s = r.st.get(b.id);
     if (s.k === 'wait') {
       const now = r.asking && r.asking.has(b.id), was = s.old && s.old.find(isOpen);
-      const last = s.old ? `<small>${describeAge(r.checkedAt)}에는 ${was ? (was.available != null ? was.available + '자리' : '자리 있음') : '자리 없음'}</small>` : '';
+      const last = s.old ? `<small>${UI.ago(r.checkedAt)}에는 ${was ? (was.available != null ? was.available + '자리' : '자리 있음') : '자리 없음'}</small>` : '';
       return `<div class="s wait"><span class="t"><span>${UI.esc(b.name)}</span>${last}</span><em>${now ? '<i class="spin"></i>확인 중' : r.live ? '대기' : '<i class="spin"></i>'}</em></div>`;
     }
     const rows = rowsOf(s);
@@ -1079,7 +684,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function shipHtml(b, x, i) {
     const watched = Watch.isWatched(b.name, x.name), open = isOpen(x), few = open && x.available != null && x.available <= SOON_THRESHOLD;
-    const sub = open ? `<small>${UI.esc([x.fish, timeText(x), b.port].filter(Boolean).join(', '))}</small>` : '';
+    const fish = UI.fishTags(x.fish, 3);
+    const sub = open ? (fish ? `<span class="fishes">${fish}</span>` : '') + `<small>${UI.esc([b.port, timeText(x)].filter(Boolean).join(', '))}</small>` : '';
     const right = open ? `<em>${x.available != null ? `<b>${x.available}</b>자리` : '자리 있음'}</em>`
       : watched ? `<em class="bell">${UI.icon('bell')}${LABEL[x.status]}</em>` : `<em>${LABEL[x.status]}</em>`;
     return `<button type="button" class="s ${open ? 'ok' : 'off'}${few ? ' few' : ''}" data-ship="${b.id}|${i}"${watched ? ` aria-label="${UI.esc(x.name)} ${LABEL[x.status] || '자리 있음'}, 알림 켜짐"` : ''}><span class="t"><span>${UI.esc(x.name)}</span>${sub}</span>${right}</button>`;
@@ -1092,7 +698,7 @@ document.addEventListener('DOMContentLoaded', function () {
     $id('results-where').textContent = names.length > 4 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}곳` : names.join(', ');
     tbody.innerHTML = names.map((name, i) => {
       const tide = UI.mulddae(r.date, name);
-      return `<h2 id="region-${i}">${UI.esc(name)}${tide ? `<small>${isSouth(name) ? '남해' : '서해'} ${tide}</small>` : ''}</h2><div class="rows">${r.boats.filter(b => b.region === name).map(b => `<div data-slot="${b.id}">${slotHtml(r, b)}</div>`).join('')}</div>`;
+      return `<h2 id="region-${i}"${UI.isSouth(name) ? ' class="south"' : ''}>${UI.esc(name)}${tide ? `<small>${UI.isSouth(name) ? '남해' : '서해'} ${tide}</small>` : ''}</h2><div class="rows">${r.boats.filter(b => b.region === name).map(b => `<div data-slot="${b.id}">${slotHtml(r, b)}</div>`).join('')}</div>`;
     }).join('') + '<p class="nil" id="nil" hidden></p>';
     renderHead();
   }
@@ -1109,7 +715,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const done = r.boats.filter(b => r.st.get(b.id).k !== 'wait').length;
     $id('open-count').textContent = rows.filter(isOpen).length + '척';
     $id('results-meta').textContent = busy ? `${total}척 중 ${done}척 확인했어요`
-      : !r.live ? (r.checkedAt ? `${describeAge(r.checkedAt)}에 저장된 값이에요. 지금 자리는 실시간 조회로 확인해주세요` : '저장된 값을 불러오는 중…')
+      : !r.live ? (r.checkedAt ? `${UI.ago(r.checkedAt)}에 저장된 값이에요. 지금 자리는 실시간 조회로 확인해주세요` : '저장된 값을 불러오는 중…')
       : `${r.finishedAt} 확인${r.stopped ? ', 중간에 멈췄어요' : ''}`;
     $id('prog').hidden = !r.live;
     $id('prog').firstElementChild.style.width = done / total * 100 + '%';
@@ -1121,11 +727,16 @@ document.addEventListener('DOMContentLoaded', function () {
     $id('missing-notice').hidden = !lost;
     $id('missing-text').textContent = `${lost}척은 답을 받지 못했어요`;
 
-    const names = regionsOf(r), species = SPECIES_FILTERS.filter(s => speciesFilter.has(s.key)).map(s => s.label);
+    const names = regionsOf(r), openRows = rows.filter(isOpen);
+    const fishbar = $id('fishbar'), hadFish = fishbar.contains(document.activeElement) && document.activeElement.dataset.key, fishLeft = fishbar.scrollLeft;
+    const fish = SPECIES_FILTERS.map(s => ({ s, n: openRows.filter(x => s.test(x.fish)).length })).filter(x => x.n || speciesFilter.has(x.s.key)).sort((a, b) => b.n - a.n);
+    fishbar.innerHTML = fish.map(({ s, n }) => `<button type="button" data-key="${s.key}" aria-pressed="${speciesFilter.has(s.key)}" style="--fb:${s.back};--ff:${s.fore}">${speciesFilter.has(s.key) ? UI.icon('ok') : ''}${s.label}<b>${n}</b></button>`).join('');
+    fishbar.hidden = !busy && !fish.length;
+    fishbar.scrollLeft = fishLeft;
+    if (hadFish) fishbar.querySelector(`[data-key="${hadFish}"]`)?.focus({ preventScroll: true });
     const jump = $id('jump'), had = jump.contains(document.activeElement) ? JSON.stringify(document.activeElement.dataset) : '', left = jump.scrollLeft;
     jump.innerHTML = `<button type="button" data-only aria-pressed="${onlyOpen}">자리 있는 배만</button>` +
-      `<button type="button" data-species aria-pressed="${!!species.length}">${species.length ? UI.esc(species.length > 2 ? species.slice(0, 2).join(', ') + ' 외' : species.join(', ')) : '어종'}</button>` +
-      (names.length > 1 ? names.map((name, i) => `<button type="button" data-jump="${i}">${UI.esc(name)}<b>${r.boats.filter(b => b.region === name).flatMap(b => rowsOf(r.st.get(b.id))).filter(isOpen).length}</b></button>`).join('') : '');
+      (names.length > 1 ? names.map((name, i) => `<button type="button" data-jump="${i}"${UI.isSouth(name) ? ' class="south"' : ''}>${UI.esc(name)}<b>${r.boats.filter(b => b.region === name).flatMap(b => rowsOf(r.st.get(b.id))).filter(isOpen).length}</b></button>`).join('') : '');
     jump.scrollLeft = left;
     if (had) [...jump.children].find(b => JSON.stringify(b.dataset) === had)?.focus({ preventScroll: true });
 
@@ -1249,16 +860,6 @@ document.addEventListener('DOMContentLoaded', function () {
       return false;
     }
   }
-  function describeAge(iso) {
-    if (!iso) return '';
-    // 서버는 UTC naive 로 내려준다. Z 를 붙여 UTC 임을 명시한다.
-    const then = new Date(/[Zz+]/.test(iso) ? iso : iso + 'Z');
-    const minutes = Math.max(0, Math.round((Date.now() - then.getTime()) / 60000));
-    if (minutes < 1) return '조금 전';
-    if (minutes < 60) return `${minutes}분 전`;
-    const hours = Math.round(minutes / 60);
-    return hours < 24 ? `${hours}시간 전` : `${Math.round(hours / 24)}일 전`;
-  }
   function announce(text) {
     const el = $id('search-live');
     if (el.textContent !== text) el.textContent = text;
@@ -1344,7 +945,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       $id('region-' + t.dataset.jump).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
     } else if ('only' in t.dataset) { onlyOpen = !onlyOpen; renderResults(); }
-    else openSpecies();
+  });
+  $id('fishbar').addEventListener('click', e => {
+    const t = e.target.closest('[data-key]');
+    if (!t) return;
+    if (!speciesFilter.delete(t.dataset.key)) speciesFilter.add(t.dataset.key);
+    renderResults();
   });
   tbody.addEventListener('click', e => {
     const t = e.target.closest('[data-ship],[data-again]');
@@ -1353,21 +959,25 @@ document.addEventListener('DOMContentLoaded', function () {
     else openShip(t.dataset.ship);
   });
 
-  /* 어종으로 추리기. 여러 개를 고르면 그중 하나라도 잡는 배가 남는다. */
-  function openSpecies() {
-    const rows = allRows(run), list = SPECIES_FILTERS.map(s => ({ s, n: rows.filter(x => s.test(x.fish)).length }))
-      .filter(x => x.n || speciesFilter.has(x.s.key)).sort((a, b) => b.n - a.n);
-    const el = UI.sheet(UI.head('어종', list.length ? '여러 개를 골라도 돼요' : '아직 어종이 적힌 배가 없어요') + list.map(({ s, n }) =>
-      `<button type="button" class="ck" role="checkbox" aria-checked="${speciesFilter.has(s.key)}" data-key="${s.key}"><span class="tick">${UI.icon('ok')}</span>${s.label}<small>${n}척</small></button>`).join('') +
-      '<button type="button" class="pri" style="margin-top:12px" data-close>완료</button>', { label: '어종 고르기' });
-    el.onclick = e => {
-      const t = e.target.closest('[data-key]');
-      if (!t) return;
-      const on = !speciesFilter.delete(t.dataset.key);
-      if (on) speciesFilter.add(t.dataset.key);
-      t.setAttribute('aria-checked', on);
-      renderResults();
-    };
+  /* 이날 날씨. 날씨 화면과 같은 보기를 시트에 띄운다. */
+  const BADA_PORT_IDS = {{ bada_port_ids | tojson }};
+  async function openWeather(b, date) {
+    const title = UI.head(`${b.port} 날씨`, UI.dateLabel(date, true)), id = BADA_PORT_IDS[b.port];
+    const el = UI.sheet(title + (id ? '<div class="empty"><i class="spin"></i></div>' : '<div class="empty"><b>아직 볼 수 없는 항구예요</b>날씨 화면에서 가까운 항구를 골라주세요</div>'), { label: b.port + ' 날씨', wide: true });
+    el.onclick = null;
+    if (!id) return;
+    const box = el.querySelector('.empty');
+    try {
+      const data = await Tide.load(id, date, b.region, b.port);
+      if (!el.contains(box)) return;                 // 그사이 닫거나 다른 시트를 열었다
+      const view = document.createElement('div');
+      view.innerHTML = Tide.day(data, { date, region: b.region });
+      box.replaceWith(view);
+      Tide.wire(view, data);
+    } catch (e) {
+      if (!el.contains(box)) return;
+      box.innerHTML = `<b>날씨를 불러오지 못했어요</b>${UI.esc(e.message)}`;
+    }
   }
 
   /* 배 상세 */
@@ -1377,10 +987,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const open = isOpen(x), watched = Watch.isWatched(b.name, x.name), hours = shiptimeDurationText({ shiptime_from: x.from, shiptime_to: x.to });
     const say = open ? (x.available != null ? `<b>${x.available}</b>자리 남았어요` : '자리가 있어요')
       : { closed: '마감됐어요', rest: '정비로 쉬어요', cancelled: '출항이 취소됐어요', unknown: '자리를 읽지 못했어요' }[x.status];
-    const facts = [['날짜', UI.dateLabel(date)], ['물때', UI.mulddae(date, b.region)], ['어종', x.fish], [x.to ? '운항' : '출항', x.from ? (x.to ? `${x.from}~${x.to} (${hours})` : x.from) : '']];
+    const facts = [['날짜', UI.dateLabel(date)], ['물때', UI.mulddae(date, b.region)], [x.to ? '운항' : '출항', x.from ? (x.to ? `${x.from}~${x.to} (${hours})` : x.from) : '']];
     const link = (cls, text) => `<a class="${cls}" href="${UI.esc(x.url)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
     const bell = cls => `<button type="button" class="${cls}" data-do="watch">${watched ? '알림 끄기' : '자리 나면 알림 받기'}</button>`;
     const el = UI.sheet(UI.head(x.name, `${b.region} ${b.port}`) + `<div class="num${open && x.available <= SOON_THRESHOLD ? ' few' : ''}">${say}</div>` +
+      (x.fish ? `<div class="fishes" style="margin:0 4px 16px">${UI.fishTags(x.fish)}</div>` : '') +
       `<dl class="dl">${facts.filter(f => f[1]).map(([k, v]) => `<dt>${k}</dt><dd>${UI.esc(v)}</dd>`).join('')}</dl>${b.note ? `<p class="memo">${UI.esc(b.note)}</p>` : ''}` +
       (open ? link('pri', '예약하러 가기') : x.status === 'unknown' ? link('pri', '예약 사이트에서 확인') : bell('pri')) +
       `<div class="act">${open ? '' : x.status === 'unknown' ? bell('sec') : link('sec', '예약 사이트')}<button type="button" class="sec" data-do="weather">이날 날씨</button></div>` +
@@ -1390,7 +1001,7 @@ document.addEventListener('DOMContentLoaded', function () {
     el.onclick = async e => {
       const t = e.target.closest('[data-do]');
       if (!t) return;
-      if (t.dataset.do === 'weather') { UI.close(); openWeatherPopup(b.region, b.port, date); return; }
+      if (t.dataset.do === 'weather') { openWeather(b, date); return; }
       if (t.dataset.do === 'again') { UI.close(); retryBoats([id]); return; }
       t.disabled = true;
       t.innerHTML = '<i class="spin"></i>' + (watched ? '끄는 중' : '켜는 중');
@@ -1683,295 +1294,6 @@ document.addEventListener('DOMContentLoaded', function () {
   dropEmptyRegions();
   setDate(dateInput.value || saturday(0));
   restoreSearchFromUrl();
-});
-
-// 날씨/물때 팝업 관련 함수들 (전역 스코프 - onclick 속성에서 호출된다)
-function openWeatherPopup(city, port, date) {
-  const popup = document.getElementById('weather-popup');
-  const title = document.getElementById('popup-title');
-  const content = document.getElementById('popup-weather-content');
-
-  if (!popup) return;
-
-  // 이미 팝업이 열려있으면 무시
-  if (popup.style.display === 'block' && content.querySelector('.tide-widget')) {
-    return;
-  }
-
-  title.textContent = port + ' 날씨와 물때, ' + UI.dateLabel(date);
-  content.innerHTML = '<div class="popup-loading"><i class="spin"></i></div>';
-  popup.style.display = 'block';
-  weatherRelease = aftOpenDialog(popup.querySelector('.popup-content'), { label: title.textContent, onClose: closeWeatherPopup, initialFocus: popup.querySelector('.popup-close') });
-
-  // 바다타임 데이터 가져오기
-  fetchWeatherData(city, port, date, content);
-}
-
-let weatherRelease = null;
-function closeWeatherPopup() {
-  const popup = document.getElementById('weather-popup');
-  if (popup) popup.style.display = 'none';
-  if (weatherRelease) { weatherRelease(); weatherRelease = null; }
-}
-
-async function fetchWeatherData(city, port, date, contentEl) {
-  try {
-    const BADA_PORT_IDS = {
-      '남항(인천항)': 158,'연안부두': 158,'영흥항': 151,'오이도항': 380,'전곡항': 618,'평택항': 149,'장고항': 370,'삼길포항': 144,
-      '마검포항': 1400,'모항항': 134,'영목항': 354,'신진도항': 965,'오천항': 355,'구매항': 1385,'대천항': 126,'무창포항': 236,
-      '남당항': 356,'홍원항': 523,'비응항': 118,'야미도항': 348,'격포항': 430,'돌산항': 270,'국동항': 271,'소호항': 826,
-      '신추항': 885,'종포항': 886,'녹동방파제': 443
-    };
-    const portId = BADA_PORT_IDS[port];
-    if (!portId) {
-      contentEl.innerHTML = '<div class="popup-error">항구 ID를 찾을 수 없습니다: ' + port + '</div>';
-      return;
-    }
-
-    const qs = new URLSearchParams({ port_id: String(portId), date, city: city || '', port: port || '' });
-    const resp = await fetch('/api/tide?' + qs.toString());
-    const body = await resp.json();
-    if (!resp.ok || body.status !== 'success') {
-      contentEl.innerHTML = '<div class="popup-error">' + (body.error || '날씨/물때 정보를 불러오지 못했습니다.') + '</div>';
-      return;
-    }
-    renderTideWidget(body.data, contentEl);
-  } catch (err) {
-    contentEl.innerHTML = '<div class="popup-error">에러: ' + err.message + '</div>';
-  }
-}
-
-// 바다타임 iframe을 대체하는 자체 위젯 렌더러. /api/tide(GraphPageParser)가
-// 돌려준 원시 데이터만으로 그린다 - 바다타임의 마크업/스크립트는 전혀 안
-// 가져온다. 디자인은 Claude Design "선박 관리 v2" 프로젝트의 날씨·물때
-// 팝업을 그대로 옮겼다(카드 3종 + 시간대별 표 + 윈디) - 색상도 그 디자인이
-// 쓰는 값을 그대로 재사용해 위화감이 없게 한다.
-const esc = UI.esc;
-function tideFlowStyle(pct) {
-  if (pct >= 85) return { grade: '사리', badge: 'oklch(0.58 0.17 27)', bar: 'linear-gradient(90deg, oklch(0.76 0.13 45), oklch(0.72 0.17 27))', hint: '사리 전후 — 조류가 가장 세고 입질 시간대가 짧습니다' };
-  if (pct >= 45) return { grade: '보통', badge: 'oklch(0.54 0.13 158)', bar: 'linear-gradient(90deg, oklch(0.82 0.11 178), oklch(0.76 0.14 155))', hint: '조류 보통 — 무난한 출조 조건' };
-  return { grade: '조금', badge: 'oklch(0.56 0.12 242)', bar: 'linear-gradient(90deg, oklch(0.84 0.07 235), oklch(0.78 0.11 242))', hint: '조금 전후 — 물이 거의 흐르지 않습니다' };
-}
-function tideWindColor(v) { return v < 4 ? 'oklch(0.6 0.11 200)' : v < 8 ? 'oklch(0.66 0.14 90)' : v < 12 ? 'oklch(0.68 0.16 55)' : 'oklch(0.55 0.18 25)'; }
-function tideWaveColor(v) { return v < 0.5 ? 'oklch(0.58 0.13 200)' : v < 1 ? 'oklch(0.62 0.13 168)' : v < 1.5 ? 'oklch(0.7 0.15 68)' : 'oklch(0.55 0.18 25)'; }
-const TIDE_WIND_DEG = { '북': 180, '북동': 225, '동': 270, '남동': 315, '남': 0, '남서': 45, '서': 90, '북서': 135 };
-function tideParseFloat(s) { const m = /(-?\d+(\.\d+)?)/.exec(s || ''); return m ? parseFloat(m[1]) : 0; }
-function tideMoonSunIcon(key) { return { sunrise: '🌅', sunset: '🌇', moonrise: '🌙', moonset: '🌘' }[key]; }
-function tideMoonSunBg(key) { return { sunrise: 'oklch(0.975 0.025 75)', sunset: 'oklch(0.972 0.028 45)', moonrise: 'oklch(0.972 0.018 275)', moonset: 'oklch(0.97 0.012 255)' }[key]; }
-
-// 카드 3종(물때 히어로 + 만조·간조 + 해상·일출몰) - 팝업/풀페이지 공용.
-function buildTideCardsHtml(data) {
-  const flow = data.flow_percent;
-  const fs = flow != null ? tideFlowStyle(flow) : null;
-  const moon = data.moon_phase || {};
-  const tideName = data.mulddae || data.tide_label || '-';
-
-  const heroHtml =
-    '<div class="tide-hero">' +
-      '<div class="tide-hero-glow"></div>' +
-      '<div class="tide-hero-top">' +
-        '<div class="tide-hero-moon">' + esc(moon.glyph || '🌗') + '</div>' +
-        '<div>' +
-          '<div class="tide-hero-name-row"><span class="tide-hero-name">' + esc(tideName) + '</span><span class="tide-hero-label">물때</span></div>' +
-          '<div class="tide-hero-phase">' + esc(moon.name || '') + (moon.lunar_month ? (' · 음력 ' + moon.lunar_month + '.' + moon.lunar_day) : '') + '</div>' +
-        '</div>' +
-      '</div>' +
-      (fs ? (
-        '<div class="tide-hero-flow">' +
-          '<div class="tide-flow-row">' +
-            '<span class="tide-flow-label">물흐름 · 조류세기</span>' +
-            '<span style="display:inline-flex;align-items:center;gap:6px;">' +
-              '<span class="tide-flow-grade" style="background:' + fs.badge + ';">' + fs.grade + '</span>' +
-              '<span class="tide-flow-pct">' + flow + '%</span>' +
-            '</span>' +
-          '</div>' +
-          '<div class="tide-flow-track"><div class="tide-flow-fill" style="width:' + flow + '%;background:' + fs.bar + ';"></div></div>' +
-          '<div class="tide-flow-hint">' + fs.hint + '</div>' +
-        '</div>'
-      ) : '') +
-    '</div>';
-
-  const eventRows = (data.tide_events || []).map(t => {
-    const isLow = t.type === 'low';
-    const tag = isLow ? '간조' : '만조';
-    const tagBg = isLow ? 'oklch(0.48 0.14 250)' : 'oklch(0.5 0.16 25)';
-    const rowBg = isLow ? 'oklch(0.975 0.018 250)' : 'oklch(0.975 0.018 25)';
-    const deltaColor = (t.delta != null && t.delta >= 0) ? 'oklch(0.5 0.16 25)' : 'oklch(0.46 0.14 250)';
-    const deltaText = t.delta != null ? ((t.delta >= 0 ? '▲ +' : '▼ ') + t.delta) : '';
-    return (
-      '<div class="tide-event-row" style="background:' + rowBg + ';">' +
-        '<span class="tide-event-tag" style="background:' + tagBg + ';">' + tag + '</span>' +
-        '<span class="tide-event-time">' + esc(t.time) + '</span>' +
-        (t.level != null ? '<span class="tide-event-level">(' + t.level + ' cm)</span>' : '') +
-        '<span class="tide-event-delta" style="color:' + deltaColor + ';">' + deltaText + '</span>' +
-      '</div>'
-    );
-  }).join('');
-  const eventsCardHtml =
-    '<div class="tide-card">' +
-      '<div class="tide-card-title">만조 · 간조</div>' +
-      '<div class="tide-events">' + (eventRows || '<div class="popup-error" style="padding:14px 0;">정보 없음</div>') + '</div>' +
-    '</div>';
-
-  const hourly = data.hourly || [];
-  const maxWave = hourly.reduce((m, h) => Math.max(m, tideParseFloat(h.wave_height)), 0);
-  const maxWind = hourly.reduce((m, h) => Math.max(m, tideParseFloat(h.wind_speed)), 0);
-  const seaBad = maxWave >= 1.5 || maxWind >= 12;
-  const seaWarn = maxWave >= 1 || maxWind >= 8;
-  const seaBadge = seaBad ? '출조 주의' : seaWarn ? '다소 높음' : '양호';
-  const seaBadgeBg = seaBad ? 'oklch(0.55 0.18 25)' : seaWarn ? 'oklch(0.68 0.15 65)' : 'oklch(0.52 0.12 168)';
-  const seaSoft = seaBad ? 'oklch(0.965 0.03 25)' : seaWarn ? 'oklch(0.97 0.03 70)' : 'oklch(0.968 0.026 168)';
-
-  const sm = data.sun_moon || {};
-  const sunMoonHtml = ['sunrise', 'sunset', 'moonrise', 'moonset'].map(key => {
-    const label = { sunrise: '일출', sunset: '일몰', moonrise: '월출', moonset: '월몰' }[key];
-    const time = sm[key];
-    if (!time) return '';
-    return (
-      '<div class="tide-sunmoon-item" style="background:' + tideMoonSunBg(key) + ';">' +
-        '<span class="tide-sunmoon-icon">' + tideMoonSunIcon(key) + '</span>' +
-        '<div><div class="tide-sunmoon-label">' + label + '</div><div class="tide-sunmoon-time">' + esc(time) + '</div></div>' +
-      '</div>'
-    );
-  }).join('');
-
-  const seaCardHtml =
-    '<div class="tide-card">' +
-      '<div class="tide-card-title">해상 · 일출몰</div>' +
-      (hourly.length ? (
-        '<div class="tide-sea-row" style="background:' + seaSoft + ';">' +
-          '<span class="tide-sea-icon">🌊</span>' +
-          '<div><div class="tide-sea-label">최대 파고 · 풍속</div><div class="tide-sea-value">' + maxWave.toFixed(1) + ' m · ' + maxWind.toFixed(1) + ' m/s</div></div>' +
-          '<span class="tide-sea-badge" style="background:' + seaBadgeBg + ';">' + seaBadge + '</span>' +
-        '</div>'
-      ) : '') +
-      '<div class="tide-sunmoon">' + (sunMoonHtml || '<div class="popup-error" style="padding:14px 0;">정보 없음</div>') + '</div>' +
-    '</div>';
-
-  return '<div class="tide-cards">' + heroHtml + eventsCardHtml + seaCardHtml + '</div>';
-}
-
-// 시간대별 날씨 표. withRain=true면 강수 칸을 하나 더 그린다(풀페이지 전용,
-// 팝업은 5열까지만).
-function buildTideHourlyHtml(data, withRain) {
-  const rows = (data.hourly || []).map(h => {
-    const dir = h.wind_dir || '';
-    const deg = TIDE_WIND_DEG[dir] || 0;
-    const windVal = tideParseFloat(h.wind_speed);
-    const waveVal = tideParseFloat(h.wave_height);
-    return (
-      '<div class="tide-hour-row' + (withRain ? ' has-rain' : '') + '">' +
-        '<div class="tide-hour-time">' + esc(h.time) + '</div>' +
-        '<div class="tide-hour-weather">' +
-          (h.weather_icon_url ? '<img src="' + esc(h.weather_icon_url) + '" alt="">' : '') +
-          '<span>' + esc(h.weather_text) + '</span>' +
-        '</div>' +
-        '<div class="tide-hour-temp">' + esc(h.temperature) + '</div>' +
-        '<div class="tide-hour-wind">' +
-          '<span class="tide-hour-wind-arrow" style="color:' + tideWindColor(windVal) + ';transform:rotate(' + deg + 'deg);">➤</span>' +
-          '<span class="tide-hour-wind-dir">' + esc(dir) + '</span>' +
-          '<span class="tide-hour-wind-speed" style="background:' + tideWindColor(windVal) + ';">' + esc(h.wind_speed) + '</span>' +
-        '</div>' +
-        '<div class="tide-hour-wave" style="color:' + tideWaveColor(waveVal) + ';">' + esc(h.wave_height) + '</div>' +
-        (withRain ? ('<div class="tide-hour-rain">' + esc(h.precipitation || '-') + '</div>') : '') +
-      '</div>'
-    );
-  }).join('');
-
-  if (!rows) return '';
-
-  return (
-    '<div class="tide-table-card">' +
-      '<div class="tide-table-head">' +
-        '<span class="tide-table-title">시간별 날씨 · 바람 · 파고</span>' +
-        '<span class="tide-table-meta">풍속 m/s · 파고 m' + (withRain ? ' · 강수량 mm' : '') + '</span>' +
-      '</div>' +
-      '<div class="tide-table-scroll"><div class="tide-table-inner">' +
-        '<div class="tide-table-header-row' + (withRain ? ' has-rain' : '') + '">' +
-          '<span>시각</span><span>날씨</span><span style="text-align:right;">기온</span><span>바람</span><span style="text-align:right;">파고</span>' +
-          (withRain ? '<span style="text-align:right;">강수</span>' : '') +
-        '</div>' +
-        rows +
-      '</div></div>' +
-    '</div>'
-  );
-}
-
-// 윈디 바람 지도. externalLink=true면 "윈디에서 크게 보기" 링크를 추가한다
-// (풀페이지 전용). 좌표가 없는 항구면 섹션 자체를 조용히 생략한다.
-function buildTideWindyHtml(data, layer, externalLink) {
-  if (data.lat == null || data.lon == null) {
-    return (
-      '<div class="tide-windy-card">' +
-        '<div class="tide-windy-head"><span class="tide-windy-title">윈디 바람 지도</span></div>' +
-        '<div class="tide-windy-missing">이 항구는 좌표 정보가 없어 윈디 지도를 표시할 수 없습니다.</div>' +
-      '</div>'
-    );
-  }
-  const layers = [['wind', '바람'], ['waves', '파고'], ['rain', '강수']];
-  const tabsHtml = layers.map(([k, label]) =>
-    '<button type="button" class="tide-windy-tab' + (k === layer ? ' active' : '') + '" data-layer="' + k + '">' + label + '</button>'
-  ).join('');
-  const windyUrl = tideWindyUrl(data.lat, data.lon, layer);
-  return (
-    '<div class="tide-windy-card" data-lat="' + data.lat + '" data-lon="' + data.lon + '">' +
-      '<div class="tide-windy-head">' +
-        '<span class="tide-windy-title">윈디 바람 지도</span>' +
-        '<div class="tide-windy-tabs">' + tabsHtml + '</div>' +
-      '</div>' +
-      '<div class="tide-windy-frame-wrap"><iframe src="' + windyUrl + '" title="윈디 바람 지도" loading="lazy"></iframe></div>' +
-      (externalLink ? (
-        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid oklch(0.955 0.006 240);">' +
-          '<a href="https://www.windy.com/?' + data.lat + ',' + data.lon + ',9" target="_blank" rel="noopener" style="font-size:11.5px;font-weight:700;white-space:nowrap;">윈디에서 크게 보기 ↗</a>' +
-        '</div>'
-      ) : '') +
-    '</div>'
-  );
-}
-function tideWindyUrl(lat, lon, layer) {
-  return 'https://embed.windy.com/embed2.html?lat=' + lat + '&lon=' + lon +
-    '&detailLat=' + lat + '&detailLon=' + lon + '&zoom=9&level=surface&overlay=' + layer +
-    '&menu=&message=&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=' +
-    '&metricWind=m%2Fs&metricTemp=%C2%B0C&radarRange=-1';
-}
-// 윈디 레이어 탭 클릭 - iframe만 다시 그린다(전체 위젯 재조회 불필요).
-function wireTideWindyTabs(root) {
-  const card = root.querySelector('.tide-windy-card[data-lat]');
-  if (!card) return;
-  card.querySelectorAll('.tide-windy-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      card.querySelectorAll('.tide-windy-tab').forEach(b => b.classList.toggle('active', b === btn));
-      const layer = btn.getAttribute('data-layer');
-      const iframe = card.querySelector('iframe');
-      if (iframe) iframe.src = tideWindyUrl(card.dataset.lat, card.dataset.lon, layer);
-    });
-  });
-}
-
-function renderTideWidget(data, contentEl) {
-  if (!data.hourly?.length && !data.tide_events?.length) {
-    contentEl.innerHTML = '<div class="popup-error">날씨/물때 정보를 찾을 수 없습니다.</div>';
-    return;
-  }
-  contentEl.innerHTML =
-    '<div class="tide-widget">' +
-      buildTideCardsHtml(data) +
-      buildTideHourlyHtml(data, false) +
-      buildTideWindyHtml(data, 'wind', false) +
-    '</div>';
-  wireTideWindyTabs(contentEl);
-}
-
-// 팝업 배경 클릭으로 닫기
-document.addEventListener('DOMContentLoaded', function () {
-  const weatherPopup = document.getElementById('weather-popup');
-  if (weatherPopup) {
-    weatherPopup.addEventListener('click', function(e) {
-      if (e.target === this) {
-        closeWeatherPopup();
-      }
-    });
-  }
 });
 </script>
 {% endblock %}

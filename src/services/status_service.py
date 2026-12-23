@@ -10,6 +10,8 @@ from services.holidays import kr_holidays_around
 
 class StatusPageService:
     """상태 조회 페이지 데이터 준비 서비스"""
+    #: 화면에 지역을 늘어놓는 순서(북쪽에서 남쪽으로)
+    REGION_ORDER = ['인천', '안산', '화성', '평택', '당진', '서산', '태안', '보령', '군산', '격포', '여수', '고흥']
     
     @staticmethod
     def get_date_params_from_request(request) -> Tuple[Optional[int], Optional[int], Optional[int]]:
@@ -52,7 +54,7 @@ class StatusPageService:
     def region_order(names) -> List[str]:
         """지역 이름들을 화면 순서(북쪽에서 남쪽으로, 새 지역은 끝)로 세운다.
         배 목록·예약현황·실시간 조회가 모두 이 순서를 쓴다."""
-        preferred_order = ['인천', '안산', '화성', '평택', '당진', '서산', '태안', '보령', '군산', '격포', '여수', '고흥']
+        preferred_order = StatusPageService.REGION_ORDER
         return ([name for name in preferred_order if name in names]
                 + sorted(set(names) - set(preferred_order)))
     

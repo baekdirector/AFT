@@ -376,7 +376,7 @@ def status():
         total_registered=total_registered,
         region_boats=region_boats,
     )
-    return render_template('status.html', **context)
+    return render_template('status.html', bada_port_ids=BADA_PORT_IDS, **context)
 
 # API endpoint: 선박별 결과를 NDJSON으로 스트리밍
 @views.route('/api/status', methods=['POST'])
@@ -636,7 +636,7 @@ def weather():
     보인다는 지적을 받았다. 그 데이터는 이제 /api/weather_page_data 를
     페이지가 뜬 뒤 프런트가 따로 불러온다(로딩 스피너와 함께) - 이동 자체는
     즉시 일어난다."""
-    return render_template('weather.html')
+    return render_template('weather.html', region_order=StatusPageService.REGION_ORDER)
 
 
 @views.route('/api/weather_page_data')
