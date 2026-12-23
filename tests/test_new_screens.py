@@ -131,3 +131,18 @@ def test_watch_list_carries_what_the_alert_rows_show(app):
         db.session.add(Snapshot(boat_id=boat.id, ship_name='알림배', target_date=day, status='open', available=2, fish='문어'))
         db.session.commit()
         assert serialize_watches([watch])[0]['fish'] == '문어'
+
+
+def test_every_app_icon_is_served_at_its_declared_size(client):
+    """아이콘 주소가 하나라도 깨지면 휴대폰이 옛 아이콘이나 빈 그림을 쓴다."""
+    manifest = json.loads(client.get('/manifest.json').get_data(as_text=True))
+    icons = [(i['src'], i['sizes']) for i in manifest['icons']]
+    head = client.get('/').get_data(as_text=True)
+    icons += [(href, size) for size, href in re.findall(r'sizes="(\d+x\d+)" href="(/img/icons/[^"]+)"', head)]
+    assert len(icons) == 6
+    for src, size in icons:
+        body = client.get(src)
+        assert body.status_code == 200, src
+        width, height = (int.from_bytes(body.data[i:i + 4], 'big') for i in (16, 20))   # PNG 머리글
+        assert f'{width}x{height}' == size, src
+    assert client.get(re.search(r'href="(/img/icons/favicon\.svg[^"]*)"', head).group(1)).status_code == 200

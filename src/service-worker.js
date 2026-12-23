@@ -24,7 +24,8 @@
 // 화면을 없앨 때는 이 목록도 같이 확인할 것. 오프라인 화면도 새 디자인으로 바뀌었다.
 // v9: 배 목록·예약현황 화면을 새로 만들었다. 두 화면이 쓰는 해안 지도(/img/coast.svg)도 미리 받아 둔다.
 // v10: 해안 지도 색을 바꾸고 날씨·알림 화면을 새로 만들었다.
-const CACHE_VERSION = 'v10';
+// v11: 앱 아이콘을 문어에서 "배 + 초록 체크"로 바꿨다(manifest.json 을 새로 받아야 한다).
+const CACHE_VERSION = 'v11';
 const PRECACHE = `aft-precache-${CACHE_VERSION}`;
 const RUNTIME = `aft-runtime-${CACHE_VERSION}`;
 
