@@ -14,27 +14,25 @@
       </a>
       <div class="header-spacer"></div>
       <div class="aux-links">
-        <a href="{{ url_for('views.weather') }}">🌊 날씨</a>
         {% include '_admin_link.html' %}
       </div>
-      <nav class="header-nav">
-        <a href="{{ url_for('views.index') }}" class="header-nav-btn active">배 목록</a>
-        <a href="{{ url_for('views.status') }}" class="header-nav-btn">예약현황</a>
-        <a href="{{ url_for('views.watches') }}" class="header-nav-btn">알림<span class="nav-watch-badge nav-watch-count" hidden></span></a>
-      </nav>
+      {% with nav_kind = 'top' %}{% include '_site_nav.html' %}{% endwith %}
     </div>
   </header>
 
   <main class="app-main">
     <section>
       <div class="page-title-row">
-        <div class="build-stamp" title="이 화면을 내려준 서버의 배포(빌드) 시각 - 최신 배포인지 확인용">배포 {{ build_time }}</div>
         <div>
           <h1 class="page-title">등록된 배 목록</h1>
-          <p class="page-subtitle">지역 · 항구 · 배 이름으로 찾아보세요</p>
+          <!-- 클릭되지 않는 숫자 3개라 카드 대신 한 줄로 적는다 - 카드였을 때는 첫 화면에
+               배가 한 척도 온전히 보이지 않았다. -->
+          <p class="page-subtitle">등록 {{ boats|length }}척 · 지역 {{ boats|map(attribute='city')|unique|list|length }}곳 · 항구 {{ boats|map(attribute='port')|unique|list|length }}곳</p>
         </div>
-        <div class="page-title-actions">
-          <a href="{{ url_for('views.download_excel') }}" class="btn-ghost-sm">
+        <div class="more-menu">
+          <button type="button" id="more-btn" class="btn-ghost-sm" aria-expanded="false" aria-controls="more-panel">더보기</button>
+          <div id="more-panel" class="more-panel" hidden>
+          <a href="{{ url_for('views.download_excel') }}" class="more-item">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7,10 12,15 17,10"/>
@@ -42,42 +40,16 @@
             </svg>
             엑셀 다운로드
           </a>
-          <button type="button" id="upload-btn" class="btn-ghost-sm">
+          <button type="button" id="upload-btn" class="more-item">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="17,8 12,3 7,8"/>
               <line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
-            업로드
+            엑셀 업로드
           </button>
-          <input type="file" id="excel-upload-input" style="display:none;" accept=".xlsx, .xls" name="excel_file">
-        </div>
-      </div>
-
-      <!-- 대시보드 요약 - 클릭 동작이 없는 정보 표시용이라, 버튼처럼 오해되지
-           않게 아이콘 칩 + 값을 나란히 두는 카드형으로 정리했다. "조회 결과"는
-           검색/필터 결과 수와 중복되는 정보라 없앴다(사용자 결정). -->
-      <div class="stats-grid dashboard-grid">
-        <div class="stat-card stat-card-primary stat-card-dashboard">
-          <div class="stat-card-icon">🛥️</div>
-          <div>
-            <div class="stat-label">총 등록 선박</div>
-            <div class="stat-value">{{ boats|length }}<span class="stat-unit"> 척</span></div>
           </div>
-        </div>
-        <div class="stat-card stat-card-dashboard">
-          <div class="stat-card-icon">📍</div>
-          <div>
-            <div class="stat-label">지역</div>
-            <div class="stat-value">{{ boats|map(attribute='city')|unique|list|length }}<span class="stat-unit"> 곳</span></div>
-          </div>
-        </div>
-        <div class="stat-card stat-card-dashboard">
-          <div class="stat-card-icon">⚓</div>
-          <div>
-            <div class="stat-label">항구</div>
-            <div class="stat-value">{{ boats|map(attribute='port')|unique|list|length }}<span class="stat-unit"> 곳</span></div>
-          </div>
+          <input type="file" id="excel-upload-input" style="display:none;" accept=".xlsx" name="excel_file">
         </div>
       </div>
 
@@ -189,20 +161,7 @@
   <button type="button" id="fab-register" class="fab-register open-register-modal">＋ 새 배 등록</button>
 
   <!-- 하단 탭바 -->
-  <nav class="bottom-tabbar">
-    <a href="{{ url_for('views.index') }}" class="bottom-tab active">
-      <span class="bottom-tab-icon">⛵</span>
-      <span class="bottom-tab-label">배 목록</span>
-    </a>
-    <a href="{{ url_for('views.status') }}" class="bottom-tab">
-      <span class="bottom-tab-icon">🗓</span>
-      <span class="bottom-tab-label">예약현황</span>
-    </a>
-    <a href="{{ url_for('views.watches') }}" class="bottom-tab">
-      <span class="bottom-tab-icon">🔔</span>
-      <span class="bottom-tab-label">알림<span class="nav-watch-badge nav-watch-count" hidden></span></span>
-    </a>
-  </nav>
+  {% with nav_kind = 'bottom' %}{% include '_site_nav.html' %}{% endwith %}
 
   <!-- 등록/수정 모달 -->
   <div id="register-modal" class="modal-overlay" aria-hidden="true">
@@ -332,9 +291,6 @@
 .brand-title { font-size: 15px; font-weight: 750; letter-spacing: -0.4px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-spacer { flex: 1 1 0; min-width: 0; }
-/* 날씨 GNB 버튼 - header-nav(배 목록/예약현황/알림) 필 버튼과 같은 룩앤필로
-   맞췄다(예전엔 밋밋한 텍스트 링크). 모바일에서 header-nav 전체가 숨어도
-   날씨로 가는 하단 탭이 없어 이 링크만 유일한 경로라 위치는 그대로 둔다. */
 .aux-links { display: flex; align-items: center; gap: 6px; flex: none; }
 .aux-links a {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
@@ -368,11 +324,21 @@
 /* 메인 */
 .app-main { max-width: 1180px; margin: 0 auto; padding: clamp(16px, 3vw, 30px) clamp(14px, 3vw, 28px) 40px; }
 
-.build-stamp { position: absolute; top: 2px; right: 0; font-size: 11px; font-weight: 600; color: var(--ink-softer); font-variant-numeric: tabular-nums; letter-spacing: -0.2px; pointer-events: none; }
-.page-title-row { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-title-row { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .page-title { margin: 0; font-size: clamp(22px, 4.4vw, 30px); font-weight: 800; letter-spacing: -1.1px; color: var(--ink); }
 .page-subtitle { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-soft); }
-.page-title-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.more-menu { position: relative; flex: none; }
+.more-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 172px; padding: 6px;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 34px oklch(0.35 0.03 255 / 0.18);
+}
+.more-panel[hidden] { display: none; }
+.more-item {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px;
+  background: transparent; font-size: 13.5px; font-weight: 650; color: var(--ink); cursor: pointer; white-space: nowrap;
+}
+.more-item:hover { background: var(--bg-soft); }
+.more-item:disabled { opacity: 0.6; cursor: not-allowed; }
 .btn-ghost-sm {
   display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 11px;
   border: 1px solid var(--line); background: #fff; font-size: 13px; font-weight: 650; color: oklch(0.4 0.02 255);
@@ -380,29 +346,6 @@
 }
 .btn-ghost-sm:hover { border-color: oklch(0.78 0.02 250); }
 .btn-ghost-sm:disabled { opacity: 0.6; cursor: not-allowed; }
-
-/* 통계 카드 */
-.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
-.stat-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
-.stat-card-primary {
-  background: linear-gradient(150deg, oklch(0.55 0.15 245), oklch(0.46 0.13 225));
-  color: #fff; border: none; box-shadow: 0 10px 26px oklch(0.55 0.14 245 / 0.22);
-}
-.stat-label { font-size: 11.5px; font-weight: 620; color: var(--ink-soft); }
-.stat-card-primary .stat-label { color: #fff; opacity: 0.82; font-weight: 600; }
-.stat-value { font-size: 30px; font-weight: 820; letter-spacing: -1.4px; line-height: 1.15; color: var(--ink); }
-.stat-card-primary .stat-value { color: #fff; }
-.stat-unit { font-size: 15px; font-weight: 650; color: oklch(0.6 0.015 255); }
-.stat-card-primary .stat-unit { color: #fff; opacity: 0.85; }
-
-/* 대시보드 카드 - 클릭 대상이 아니라는 걸 분명히 하려고 아이콘 칩을 붙이고
-   호버/포인터 같은 버튼 신호를 전혀 안 준다(다른 버튼류와 시각적으로 구분). */
-.stat-card-dashboard { display: flex; align-items: center; gap: 13px; cursor: default; }
-.stat-card-icon {
-  width: 42px; height: 42px; border-radius: 13px; flex: none; display: grid; place-items: center;
-  font-size: 20px; background: oklch(0.94 0.02 245);
-}
-.stat-card-primary .stat-card-icon { background: oklch(1 0 0 / 0.18); }
 
 /* 검색/필터 카드 */
 .filter-card {
@@ -413,17 +356,20 @@
   display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 14px;
   background: var(--bg-soft); border: 1px solid transparent;
 }
-.search-row:focus-within { border-color: oklch(0.6 0.13 245); }
+.search-row:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .search-icon { width: 15px; height: 15px; color: oklch(0.6 0.02 255); stroke-width: 2; flex: none; }
 .search-input { flex: 1; border: none; background: transparent; outline: none; font-size: 15px; font-weight: 550; color: inherit; min-width: 0; }
 
-.region-chips { display: flex; gap: 7px; overflow-x: auto; padding: 12px 2px 4px; scrollbar-width: none; }
+.region-chips { display: flex; gap: 7px; overflow-x: auto; padding: 12px 4px 6px; scrollbar-width: none; }
 .region-chips::-webkit-scrollbar { display: none; }
 .region-chip {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 999px;
   border: 1px solid var(--line); background: #fff; color: oklch(0.42 0.02 255); font-size: 12.5px; font-weight: 650;
-  cursor: pointer; white-space: nowrap; flex: none;
+  cursor: pointer; white-space: nowrap; flex: none; position: relative;
 }
+/* 보이는 크기는 그대로 두고 손가락이 닿는 높이만 44px 로 넓힌다. */
+.region-chip::before { content: ''; position: absolute; inset: -5px 0; }
+.region-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .region-chip.active { border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
 .region-chip .chip-count {
   font-size: 11px; font-weight: 700; background: oklch(0.95 0.008 250); color: oklch(0.5 0.015 255); padding: 1px 7px; border-radius: 99px;
@@ -482,7 +428,8 @@
 }
 .ship-card-inner { display: flex; align-items: flex-start; gap: 11px; }
 .ship-check { position: relative; flex: none; width: 22px; height: 22px; margin-top: 2px; cursor: pointer; }
-.ship-check input { position: absolute; inset: 0; opacity: 0; width: 22px; height: 22px; margin: 0; cursor: pointer; }
+.ship-check input { position: absolute; inset: -11px; opacity: 0; width: 44px; height: 44px; margin: 0; cursor: pointer; }
+.ship-check input:focus-visible + .check-mark { outline: 2px solid var(--accent); outline-offset: 2px; }
 .check-mark {
   position: absolute; inset: 0; border-radius: 7px; border: 1.5px solid oklch(0.86 0.01 250); background: #fff;
   color: transparent; font-size: 12px; line-height: 1; display: grid; place-items: center; pointer-events: none;
@@ -572,7 +519,7 @@
 /* 플로팅 선택바 */
 .selection-bar {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); z-index: 50;
+  bottom: calc(max(var(--aft-bottom-bar), env(safe-area-inset-bottom, 0px)) + 14px); z-index: 50;
   display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 18px; border-radius: 18px;
   background: oklch(0.26 0.02 255); color: #fff; box-shadow: 0 14px 34px oklch(0.25 0.03 255 / 0.35);
   max-width: calc(100vw - 24px);
@@ -594,29 +541,16 @@
 .selection-btn-close { width: 38px; padding: 0; background: transparent; color: oklch(0.85 0.01 255); font-size: 17px; }
 .selection-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-/* FAB */
+/* FAB. 토스트는 이 버튼(과 같은 높이의 선택바)보다 위에 떠야 한다. */
+#aft-toast-stack { bottom: calc(max(var(--aft-bottom-bar), env(safe-area-inset-bottom, 0px)) + 78px); }
 .fab-register {
-  position: fixed; right: clamp(14px, 3vw, 28px); bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); z-index: 45;
+  position: fixed; right: clamp(14px, 3vw, 28px); bottom: calc(max(var(--aft-bottom-bar), env(safe-area-inset-bottom, 0px)) + 14px); z-index: 45;
   height: 54px; padding: 0 22px; border-radius: 18px; border: none; cursor: pointer;
   background: linear-gradient(145deg, oklch(0.57 0.15 245), oklch(0.48 0.13 225)); color: #fff;
   font-size: 14.5px; font-weight: 750; letter-spacing: -0.3px;
   box-shadow: 0 12px 30px oklch(0.55 0.14 245 / 0.4);
 }
 .fab-register:hover { transform: translateY(-2px); }
-
-/* 하단 탭바 */
-.bottom-tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; gap: 6px;
-  padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
-  background: oklch(0.99 0.004 250 / 0.9); backdrop-filter: blur(18px); border-top: 1px solid var(--line);
-}
-.bottom-tab {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  height: 52px; border-radius: 15px; color: oklch(0.6 0.015 255);
-}
-.bottom-tab.active { background: oklch(0.95 0.025 245); color: oklch(0.42 0.14 245); }
-.bottom-tab-icon { font-size: 17px; line-height: 1; }
-.bottom-tab-label { font-size: 11px; font-weight: 700; }
 
 /* 등록/수정 모달 (중앙 팝업) */
 .modal-overlay {
@@ -685,6 +619,13 @@
   z-index: 2000; opacity: 0; transform: translateY(20px); transition: opacity 0.3s ease, transform 0.3s ease;
 }
 .toast.show { opacity: 1; transform: translateY(0); }
+
+.app-dialog-error { margin: 0; font-size: 12.5px; font-weight: 650; line-height: 1.5; color: oklch(0.5 0.18 25); }
+.app-dialog-error:not(:empty) { margin: 8px 0 0; }
+.dialog-spinner {
+  display: inline-block; width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; border-radius: 50%;
+  border: 2px solid oklch(1 0 0 / 0.4); border-top-color: #fff; animation: spin 0.8s linear infinite;
+}
 
 @media (max-width: 768px) {
   .header-nav { display: none; }
@@ -1112,7 +1053,7 @@ function initializeShipNoteToggles() {
 // 반환값은 Promise: alert -> undefined, confirm -> boolean, 키입력 ->
 // 문자열|null(취소).
 // ------------------------------------------------------------------
-function appDialog({ title, message, withInput = false, confirmText = '확인', cancelText = '취소', showCancel = true, danger = false }) {
+function appDialog({ title, message, withInput = false, validate = null, confirmText = '확인', cancelText = '취소', showCancel = true, danger = false }) {
     return new Promise((resolve) => {
         const overlay = document.createElement('div');
         overlay.className = 'modal-overlay active';
@@ -1123,7 +1064,8 @@ function appDialog({ title, message, withInput = false, confirmText = '확인', 
                     <button type="button" class="modal-close" aria-label="닫기">×</button>
                 </div>
                 ${message ? `<p class="app-dialog-message"></p>` : ''}
-                ${withInput ? `<label class="modal-field"><input type="password" class="app-dialog-input" aria-label="확인 문자" placeholder="확인 문자" autocomplete="off"></label>` : ''}
+                ${withInput ? `<label class="modal-field"><input type="password" class="app-dialog-input" aria-label="확인 문자" placeholder="확인 문자" autocomplete="off" aria-describedby="app-dialog-error"></label>
+                <p class="app-dialog-error" id="app-dialog-error" role="alert"></p>` : ''}
                 <div class="modal-actions">
                     ${showCancel ? `<button type="button" class="modal-btn modal-btn-cancel app-dialog-cancel">${cancelText}</button>` : ''}
                     <button type="button" class="modal-btn modal-btn-submit${danger ? ' danger' : ''} app-dialog-confirm">${confirmText}</button>
@@ -1140,16 +1082,36 @@ function appDialog({ title, message, withInput = false, confirmText = '확인', 
         const emptyResult = withInput ? null : false;
 
         const confirmBtn = overlay.querySelector('.app-dialog-confirm');
+        let closed = false;   // 확인을 기다리는 사이 창을 닫았는지
         const release = aftOpenDialog(overlay.querySelector('.app-dialog-panel'), {
             onClose: () => cleanup(emptyResult),
             // 삭제처럼 되돌릴 수 없는 확인은 Enter 한 번에 실행되지 않게 취소에 먼저 선다.
             initialFocus: input || (danger ? overlay.querySelector('.app-dialog-cancel') : confirmBtn),
         });
-        const cleanup = (result) => { overlay.remove(); release(); resolve(result); };
+        const cleanup = (result) => { closed = true; overlay.remove(); release(); resolve(result); };
         overlay.querySelector('.modal-close')?.addEventListener('click', () => cleanup(emptyResult));
         overlay.querySelector('.app-dialog-cancel')?.addEventListener('click', () => cleanup(emptyResult));
-        overlay.querySelector('.app-dialog-confirm').addEventListener('click', () => {
-            cleanup(withInput ? (input ? input.value : '') : true);
+        // validate 가 있으면 통과할 때까지 창을 닫지 않는다. 틀린 이유를 입력칸 밑에
+        // 적고 바로 다시 칠 수 있게 한다(엑셀을 다시 고르는 일도 없다).
+        const errEl = overlay.querySelector('.app-dialog-error');
+        const showError = (text) => {
+            errEl.textContent = text;
+            input.setAttribute('aria-invalid', 'true');
+            input.focus(); input.select();
+        };
+        confirmBtn.addEventListener('click', async () => {
+            if (!withInput) { cleanup(true); return; }
+            if (!validate) { cleanup(input.value); return; }
+            if (confirmBtn.disabled) return;
+            errEl.textContent = '';
+            input.removeAttribute('aria-invalid');
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="dialog-spinner"></span> 확인 중…';
+            const error = await validate(input.value);
+            if (closed) return;
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = confirmText;
+            if (error) showError(error); else cleanup(input.value);
         });
         overlay.addEventListener('click', (e) => { if (e.target === overlay) cleanup(emptyResult); });
 
@@ -1181,8 +1143,8 @@ function appAlert(message, title = '알림') {
 function appConfirm(message, title = '확인', opts = {}) {
     return appDialog({ title, message, confirmText: '확인', cancelText: '취소', ...opts });
 }
-function appPromptKey(message) {
-    return appDialog({ title: '확인 문자 입력', message, withInput: true, confirmText: '확인', cancelText: '취소' });
+function appPromptKey(message, validate) {
+    return appDialog({ title: '확인 문자 입력', message, withInput: true, validate, confirmText: '확인', cancelText: '취소' });
 }
 
 // 배 등록/삭제 확인 문자(admin_key) 게이트. URL만 알면 누구나 목록을 지우거나
@@ -1192,23 +1154,20 @@ function appPromptKey(message) {
 // 때만" 뜨게 한다(사용자 요청). 등록/삭제 자체는 각 라우트가 어차피 다시
 // 검증하므로 이중 방어다.
 async function verifyAdminKey(promptMessage) {
-    const key = await appPromptKey(promptMessage);
-    if (key === null) return null;                 // 취소
-    if (!key.trim()) { await appAlert('확인 문자를 입력해주세요.'); return null; }
-    try {
-        const resp = await fetch('/api/admin_key/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ admin_key: key }),
-        });
-        const body = await resp.json();
-        if (body.ok) return key;
-        await appAlert('확인 문자가 올바르지 않습니다.');
-        return null;
-    } catch (e) {
-        await appAlert('확인 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
-        return null;
-    }
+    return appPromptKey(promptMessage, async (key) => {
+        if (!key.trim()) return '확인 문자를 입력해주세요.';
+        try {
+            const resp = await fetch('/api/admin_key/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ admin_key: key }),
+            });
+            const body = await resp.json();
+            return body.ok ? '' : '확인 문자가 맞지 않아요. 다시 입력해주세요.';
+        } catch (e) {
+            return '확인하지 못했어요. 인터넷 연결을 보고 다시 눌러주세요.';
+        }
+    });
 }
 
 // 이벤트 리스너 초기화
@@ -1371,6 +1330,22 @@ function initializeEventListeners() {
 
         excelUploadInput.addEventListener('change', handleFileUpload);
     }
+
+    // 더보기(엑셀 내려받기·올리기). 고르거나, 바깥을 누르거나, Esc 를 누르면 닫힌다.
+    const moreBtn = document.getElementById('more-btn');
+    const morePanel = document.getElementById('more-panel');
+    if (moreBtn && morePanel) {
+        const setMore = (open) => {
+            morePanel.hidden = !open;
+            moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        moreBtn.addEventListener('click', () => setMore(morePanel.hidden));
+        morePanel.addEventListener('click', (e) => { if (e.target.closest('.more-item')) setMore(false); });
+        document.addEventListener('click', (e) => { if (!e.target.closest('.more-menu')) setMore(false); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !morePanel.hidden) { setMore(false); moreBtn.focus(); }
+        });
+    }
 }
 
 // 등록 모달 초기화
@@ -1435,8 +1410,9 @@ function initializeRegisterModal() {
     function openModal(){
         overlay.classList.add('active');
         overlay.setAttribute('aria-hidden', 'false');
+        openedSnapshot = formSnapshot();
         releaseDialog = aftOpenDialog(overlay.querySelector('.modal-panel'), {
-            onClose: closeModal,
+            onClose: requestCloseModal,
             initialFocus: document.getElementById('register-city-dd-btn'),
         });
     }
@@ -1448,6 +1424,23 @@ function initializeRegisterModal() {
         isEditMode = false;
         pendingAdminKey = null;
         setModalMode('register');
+    }
+    // 바깥을 스치듯 누르거나 Esc 를 눌러도 적던 내용이 사라지지 않게, 바뀐 게 있으면
+    // 먼저 묻는다. 저장이 끝난 뒤에는 closeModal() 을 바로 부른다.
+    function formSnapshot(){
+        return [citySelect, portSelect, nameInput, urlInput, noteInput, portCustomInput, latInput, lonInput]
+            .map(el => el ? el.value : '').join('\u0000');
+    }
+    let openedSnapshot = '';
+    let asking = false;
+    async function requestCloseModal(){
+        if (asking) return;
+        if (formSnapshot() === openedSnapshot) { closeModal(); return; }
+        asking = true;
+        const ok = await appConfirm('적은 내용은 저장되지 않아요.', '작성을 그만둘까요?',
+            { confirmText: '그만두기', cancelText: '계속 작성', danger: true });
+        asking = false;
+        if (ok) closeModal();
     }
     function resetForm(){
         registerForm?.reset();
@@ -1462,9 +1455,9 @@ function initializeRegisterModal() {
         boatIdInput.value = '';
         validateForm();
     }
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
-    overlay?.addEventListener('click', (e)=>{ if (e.target === overlay) closeModal(); });
+    if (closeBtn) closeBtn.addEventListener('click', requestCloseModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', requestCloseModal);
+    overlay?.addEventListener('click', (e)=>{ if (e.target === overlay) requestCloseModal(); });
 
     // 지역-항구 매핑
     const mapping = {{ city_port_map|tojson }};
@@ -1680,7 +1673,7 @@ async function handleFileUpload(event) {
                 <polyline points="17,8 12,3 7,8"/>
                 <line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
-            업로드
+            엑셀 업로드
         `;
         event.target.value = '';
     });

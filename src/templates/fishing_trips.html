@@ -509,18 +509,22 @@
   function replaceTrip(updated) { const i = state.data.trips.findIndex(x => x.id === updated.id); if (i >= 0) state.data.trips[i] = updated; }
   // 저장·삭제 뒤 목록 전체를 다시 불러오지 않고, 바뀐 한 건만 반영한 뒤 정렬·합계만 다시 계산한다.
   function inCurrentYear(t) { return state.year === 'all' || t.trip_date.slice(0, 4) === state.year; }
+  // 올해 화면에는 내년에 잡아둔 예정도 "다가오는 출조"에 같이 나온다(서버 list_trips 와 같은 기준).
+  // 12월이면 다음 출조가 대개 내년이라, 연도로 자르면 거의 비어 보였다. 연도 합계에는 넣지 않는다.
+  function isLaterPlan(t) { return state.year === String(THIS_YEAR) && t.status === 'planned' && Number(t.trip_date.slice(0, 4)) > THIS_YEAR; }
   function resortAndSummarize() {
     const trips = state.data.trips;
     const planned = trips.filter(t => t.status === 'planned').sort((a, b) => a.trip_date.localeCompare(b.trip_date) || a.id - b.id);
     const others = trips.filter(t => t.status !== 'planned').sort((a, b) => b.trip_date.localeCompare(a.trip_date) || b.id - a.id);
     state.data.trips = planned.concat(others);
-    const count = (st) => trips.filter(t => t.status === st).length;
+    const inYear = trips.filter(inCurrentYear);
+    const count = (st) => inYear.filter(t => t.status === st).length;
     state.data.summary = { planned: count('planned'), done: count('done'), cancelled: count('cancelled'),
-                           cost_total: trips.filter(t => t.status !== 'cancelled').reduce((a, t) => a + (t.cost || 0), 0) };
+                           cost_total: inYear.filter(t => t.status !== 'cancelled').reduce((a, t) => a + (t.cost || 0), 0) };
   }
   function upsertTrip(trip) {
     state.data.trips = state.data.trips.filter(x => x.id !== trip.id);
-    if (inCurrentYear(trip)) state.data.trips.push(trip);
+    if (inCurrentYear(trip) || isLaterPlan(trip)) state.data.trips.push(trip);
     const y = Number(trip.trip_date.slice(0, 4));
     if (!state.data.years.includes(y)) state.data.years = state.data.years.concat(y).sort((a, b) => b - a);
     resortAndSummarize();
@@ -612,7 +616,9 @@
   const fWith = AdmUI.select($('ft-f-with'), { placeholder: '동행 전체', ariaLabel: '동행', onChange: v => { state.f.with = v; render(); } });
   const fRating = AdmUI.select($('ft-f-rating'), { placeholder: '재이용 전체', ariaLabel: '재이용', onChange: v => { state.f.rating = v; render(); } });
   function renderFilters() {
-    const s = state.data.summary, total = s.planned + s.done + s.cancelled;
+    // 눌렀을 때 보이는 건수를 적는다 - 올해 화면의 '예정'에는 내년 예정도 들어 있다.
+    const count = (st) => state.data.trips.filter(t => t.status === st).length;
+    const s = { planned: count('planned'), done: count('done'), cancelled: count('cancelled') }, total = state.data.trips.length;
     const seg = [['all', '전체 ' + total], ['planned', '예정 ' + s.planned], ['done', '완료 ' + s.done], ['cancelled', '취소 ' + s.cancelled]]
       .filter(([v]) => v !== 'planned' || showUpcoming());
     $('ft-status').innerHTML = seg.map(([v, l]) => '<button type="button" data-status="' + v + '" class="' + (state.f.status === v ? 'on' : '') + '">' + l + '</button>').join('');

@@ -53,7 +53,7 @@
        :root 팔레트(--accent 등)를 var(..., 대체값) 로 참조해 그 토큰이 없는
        페이지에서도 안전하게 동작한다. */
     #aft-toast-stack {
-      position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      position: fixed; left: 50%; bottom: calc(max(22px, env(safe-area-inset-bottom)) + var(--aft-bottom-bar, 0px)); transform: translateX(-50%);
       z-index: 9999; display: flex; flex-direction: column-reverse; gap: 8px;
       width: min(92vw, 380px); pointer-events: none;
     }
@@ -153,6 +153,8 @@ function showToast(message, opts) {
   }
   const el = document.createElement('div');
   el.className = 'aft-toast type-' + type;
+  // 오류는 읽던 말을 끊고라도 바로 알린다. 나머지는 스택(polite)이 차례대로 읽는다.
+  if (type === 'error') el.setAttribute('role', 'alert');
   const icon = type === 'error' ? '⚠️' : type === 'success' ? '✅' : '🔔';
   const iconEl = document.createElement('span');
   iconEl.className = 'aft-toast-icon';

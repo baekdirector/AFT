@@ -134,6 +134,7 @@
     display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; background: oklch(0.97 0.005 240);
     flex: 1 1 200px; min-width: 0;
   }
+  .port-search:focus-within, .watch-search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
   .port-search input { flex: 1; min-width: 0; border: none; background: transparent; outline: none; font-size: 13px; font-weight: 560; }
   .port-checked-label { font-size: 12px; font-weight: 620; color: oklch(0.56 0.015 250); white-space: nowrap; }
   .port-delete-btn {
@@ -1036,6 +1037,12 @@
   }
   function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
 
+  // 서버 시각(UTC, 타임존 표기 없음)을 한국 시각 'YYYY-MM-DD HH:MM' 으로. 그대로 잘라
+  // 보여주면 9시간 이르게 나온다.
+  function kstTime(iso) {
+    return iso ? new Date(iso + 'Z').toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16) : '';
+  }
+
   // watches.html의 fmtLogTime과 동일 - 서버(datetime.utcnow().isoformat())가
   // 타임존 없이 내려주므로 'Z'를 안 붙이면 new Date()가 이걸 UTC가 아니라
   // 브라우저 로컬 시간으로 오해해서 9시간(KST) 어긋난다.
@@ -1365,7 +1372,8 @@
       meta.appendChild(releaseAllBtn);
       const lastSeen = document.createElement('span');
       lastSeen.style.cssText = 'font-size:11px;font-weight:620;color:oklch(0.6 0.015 250);white-space:nowrap;';
-      lastSeen.textContent = d.last_seen_at ? d.last_seen_at.slice(0, 16).replace('T', ' ') : '';
+      lastSeen.textContent = kstTime(d.last_seen_at);
+      lastSeen.title = '마지막 접속(한국 시각)';
       meta.appendChild(lastSeen);
       const expandBtn = document.createElement('button');
       expandBtn.type = 'button';

@@ -1,4 +1,4 @@
-from flask import Flask, render_template
+from flask import Flask, jsonify, render_template, request
 import webbrowser
 import os
 import sys
@@ -239,6 +239,14 @@ def create_app(test_config=None):
     @app.before_request
     def _track_visit():
         log_visit()
+
+    @app.errorhandler(404)
+    def _friendly_404(exc):
+        # 옛 알림 링크나 잘못 친 주소에서 영문 기본 페이지만 보이고 돌아갈 길이
+        # 없었다. 스크립트가 부르는 API 는 화면 대신 JSON 으로 답한다.
+        if request.path.startswith(('/api/', '/admin/api/')):
+            return jsonify({'error': '없는 주소입니다.'}), 404
+        return render_template('error404.html'), 404
 
     @app.errorhandler(500)
     def _friendly_500(exc):

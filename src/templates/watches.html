@@ -14,14 +14,9 @@
       </a>
       <div class="header-spacer"></div>
       <div class="aux-links">
-        <a href="{{ url_for('views.weather') }}">🌊 날씨</a>
         {% include '_admin_link.html' %}
       </div>
-      <nav class="header-nav">
-        <a href="{{ url_for('views.index') }}" class="header-nav-btn">배 목록</a>
-        <a href="{{ url_for('views.status') }}" class="header-nav-btn">예약현황</a>
-        <a href="{{ url_for('views.watches') }}" class="header-nav-btn active">알림<span class="nav-watch-badge nav-watch-count" hidden></span></a>
-      </nav>
+      {% with nav_kind = 'top' %}{% include '_site_nav.html' %}{% endwith %}
     </div>
   </header>
 
@@ -100,20 +95,7 @@
   </main>
 
   <!-- 하단 탭바 -->
-  <nav class="bottom-tabbar">
-    <a href="{{ url_for('views.index') }}" class="bottom-tab">
-      <span class="bottom-tab-icon">⛵</span>
-      <span class="bottom-tab-label">배 목록</span>
-    </a>
-    <a href="{{ url_for('views.status') }}" class="bottom-tab">
-      <span class="bottom-tab-icon">🗓</span>
-      <span class="bottom-tab-label">예약현황</span>
-    </a>
-    <a href="{{ url_for('views.watches') }}" class="bottom-tab active">
-      <span class="bottom-tab-icon">🔔</span>
-      <span class="bottom-tab-label">알림<span class="nav-watch-badge nav-watch-count" hidden></span></span>
-    </a>
-  </nav>
+  {% with nav_kind = 'bottom' %}{% include '_site_nav.html' %}{% endwith %}
 </div>
 
 <style>
@@ -158,9 +140,6 @@
 .brand-title { font-size: 15px; font-weight: 750; letter-spacing: -0.4px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-spacer { flex: 1 1 0; min-width: 0; }
-/* 날씨 GNB 버튼 - header-nav(배 목록/예약현황/알림) 필 버튼과 같은 룩앤필로
-   맞췄다(예전엔 밋밋한 텍스트 링크). 모바일에서 header-nav 전체가 숨어도
-   날씨로 가는 하단 탭이 없어 이 링크만 유일한 경로라 위치는 그대로 둔다. */
 .aux-links { display: flex; align-items: center; gap: 6px; flex: none; }
 .aux-links a {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
@@ -288,8 +267,10 @@
 .watch-row-check {
   width: 20px; height: 20px; flex: none; border-radius: 6px;
   border: 1.5px solid oklch(0.86 0.01 250); background: #fff; color: transparent; font-size: 11px;
-  line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0;
+  line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; position: relative;
 }
+/* 보이는 네모는 20px, 눌리는 자리는 44px */
+.watch-row-check::before { content: ''; position: absolute; inset: -13.5px; }
 .watch-row-check.is-checked { border-color: var(--accent); background: var(--accent); color: #fff; }
 .watch-row-namebox { min-width: 0; }
 .watch-row-nameline { display: flex; align-items: center; gap: 7px; }
@@ -301,33 +282,22 @@
   font-size: 11.5px; font-weight: 600; color: var(--ink-soft); margin-top: 2px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-/* 상태 배지 - 예약현황 화면의 statusBadge 색과 동일한 뜻(open/soon/closed/
-   maintenance/danger). 아직 한 번도 확인 안 됐으면(none) 중립 회색. */
-.watch-row-status {
-  flex: none; font-size: 10.5px; font-weight: 740; padding: 2px 8px; border-radius: 99px; color: #fff;
-  white-space: nowrap;
-}
-.watch-row-status-open { background: oklch(0.58 0.13 158); }
-.watch-row-status-soon { background: oklch(0.7 0.15 68); }
-.watch-row-status-closed { background: oklch(0.55 0.015 250); }
-.watch-row-status-maintenance { background: oklch(0.6 0.02 255); }
-.watch-row-status-danger { background: var(--red); }
-.watch-row-status-none, .watch-row-status-unknown { background: oklch(0.78 0.008 250); }
+/* 상태는 이 칸 하나에만 적는다(예전엔 이름 옆 배지와 겹쳐 "예약마감"이 두 번 나왔다). */
 .watch-row-seat {
-  flex: none; font-size: 11px; font-weight: 740; padding: 4px 9px; border-radius: 99px; white-space: nowrap;
+  flex: none; font-size: 12px; font-weight: 740; padding: 5px 10px; border-radius: 99px; white-space: nowrap;
   background: oklch(0.945 0.006 240); color: oklch(0.5 0.015 250);
 }
-.watch-row-seat-open, .watch-row-seat-soon { background: oklch(0.58 0.13 158); color: #fff; }
+.watch-row-seat-open, .watch-row-seat-soon { background: oklch(0.5 0.12 158); color: #fff; }
 .watch-row-link {
-  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 11px;
-  border-radius: 10px; background: oklch(0.955 0.02 248); font-size: 11.5px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 14px;
+  border-radius: 12px; background: oklch(0.955 0.02 248); font-size: 13px; font-weight: 700;
   color: oklch(0.42 0.12 248); white-space: nowrap; flex: none;
 }
 .watch-row-link:hover { background: oklch(0.92 0.04 248); }
 .watch-row-link.is-disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 .watch-row-remove {
-  flex: none; height: 40px; min-width: 44px; margin-left: 4px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--line); background: #fff;
-  font-size: 11.5px; font-weight: 660; color: oklch(0.5 0.02 250); cursor: pointer; white-space: nowrap;
+  flex: none; height: 44px; min-width: 48px; margin-left: 4px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff;
+  font-size: 13px; font-weight: 660; color: var(--ink-soft); cursor: pointer; white-space: nowrap;
 }
 .watch-row-remove:hover { border-color: oklch(0.8 0.02 240); }
 .watch-row-remove:disabled, .watch-delete-btn:disabled.is-loading { cursor: default; opacity: 0.75; }
@@ -344,8 +314,8 @@
    방식) 폭/여백만 줄여서 가로 스크롤 없이 들어오게 한다. */
 @media (max-width: 480px) {
   .watch-row { grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 6px; padding: 9px 12px; }
-  .watch-row-seat { padding: 3px 7px; font-size: 10px; }
-  .watch-row-link, .watch-row-remove { height: 40px; padding: 0 8px; font-size: 11px; }
+  .watch-row-seat { padding: 4px 8px; font-size: 11px; }
+  .watch-row-link, .watch-row-remove { padding: 0 10px; font-size: 12.5px; margin-left: 0; }
 }
 
 /* 빈 상태 */
@@ -424,20 +394,6 @@
   .watch-log-row { font-size: 11.5px; }
   .watch-log-body { padding: 0 12px 12px; }
 }
-
-/* 하단 탭바 */
-.bottom-tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; gap: 6px;
-  padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
-  background: oklch(0.99 0.004 250 / 0.9); backdrop-filter: blur(18px); border-top: 1px solid var(--line);
-}
-.bottom-tab {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  height: 52px; border-radius: 15px; color: oklch(0.6 0.015 255);
-}
-.bottom-tab.active { background: oklch(0.95 0.025 245); color: oklch(0.42 0.14 245); }
-.bottom-tab-icon { font-size: 17px; line-height: 1; }
-.bottom-tab-label { font-size: 11px; font-weight: 700; }
 
 @media (max-width: 768px) {
   .header-nav { display: none; }
@@ -965,7 +921,8 @@ document.addEventListener('DOMContentLoaded', function () {
           checkBtn.type = 'button';
           checkBtn.className = 'watch-row-check' + (isChecked ? ' is-checked' : '');
           checkBtn.textContent = '✓';
-          checkBtn.setAttribute('aria-label', '선택');
+          checkBtn.setAttribute('aria-label', shipLabel(w.ship_name, w.boat_name) + ' 선택');
+          checkBtn.setAttribute('aria-pressed', isChecked ? 'true' : 'false');
           checkBtn.addEventListener('click', () => toggleChecked(w));
           row.appendChild(checkBtn);
 
@@ -977,10 +934,6 @@ document.addEventListener('DOMContentLoaded', function () {
           name.className = 'watch-row-name';
           name.textContent = w.ship_name || w.boat_name || '-';
           nameLine.appendChild(name);
-          const badge = document.createElement('span');
-          badge.className = 'watch-row-status watch-row-status-' + info.cls;
-          badge.textContent = info.text;
-          nameLine.appendChild(badge);
           nameBox.appendChild(nameLine);
 
           // 선단(한 배 URL이 여러 척을 내놓는 경우) 소속 배는 회사명도 같이

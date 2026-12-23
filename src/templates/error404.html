@@ -1,0 +1,15 @@
+{% extends 'base_design.html' %}
+{% block title %}없는 화면 · AFT{% endblock %}
+{% block content %}
+{% include '_notice_style.html' %}
+<main class="notice-page">
+  <div class="notice-card">
+    <h1>찾는 화면이 없어요</h1>
+    <p>주소가 바뀌었거나 잘못 적힌 것 같아요. 자리 확인은 예약현황에서 할 수 있어요.</p>
+    <div class="notice-actions">
+      <a href="{{ url_for('views.index') }}" class="notice-btn">배 목록으로</a>
+      <a href="{{ url_for('views.status') }}" class="notice-btn primary">예약현황으로</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

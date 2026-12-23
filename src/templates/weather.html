@@ -15,14 +15,9 @@
       </a>
       <div class="header-spacer"></div>
       <div class="aux-links">
-        <a href="{{ url_for('views.weather') }}">🌊 날씨</a>
         {% include '_admin_link.html' %}
       </div>
-      <nav class="header-nav">
-        <a href="{{ url_for('views.index') }}" class="header-nav-btn">배 목록</a>
-        <a href="{{ url_for('views.status') }}" class="header-nav-btn">예약현황</a>
-        <a href="{{ url_for('views.watches') }}" class="header-nav-btn">알림<span class="nav-watch-badge nav-watch-count" hidden></span></a>
-      </nav>
+      {% with nav_kind = 'top' %}{% include '_site_nav.html' %}{% endwith %}
     </div>
   </header>
 
@@ -103,7 +98,7 @@
       </div>
       <div class="weather-result-body">
         <nav class="tide-view-tabs">
-          <button type="button" class="tide-view-tab active" data-view="day">오늘 상세</button>
+          <button type="button" class="tide-view-tab active" data-view="day" id="tide-tab-day">하루 상세</button>
           <button type="button" class="tide-view-tab" data-view="month">월별 물때</button>
         </nav>
         <div id="tide-view-day" class="tide-view"></div>
@@ -119,20 +114,7 @@
   </main>
 
   <!-- 하단 탭바 (index.html/status.html 과 동일 패턴) -->
-  <nav class="bottom-tabbar">
-    <a href="{{ url_for('views.index') }}" class="bottom-tab">
-      <span class="bottom-tab-icon">⛵</span>
-      <span class="bottom-tab-label">배 목록</span>
-    </a>
-    <a href="{{ url_for('views.status') }}" class="bottom-tab">
-      <span class="bottom-tab-icon">🗓</span>
-      <span class="bottom-tab-label">예약현황</span>
-    </a>
-    <a href="{{ url_for('views.watches') }}" class="bottom-tab">
-      <span class="bottom-tab-icon">🔔</span>
-      <span class="bottom-tab-label">알림<span class="nav-watch-badge nav-watch-count" hidden></span></span>
-    </a>
-  </nav>
+  {% with nav_kind = 'bottom' %}{% include '_site_nav.html' %}{% endwith %}
 </div>
 
 {% include '_dropdown.html' %}
@@ -176,10 +158,6 @@
 .brand-title { font-size: 15px; font-weight: 750; letter-spacing: -0.4px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-spacer { flex: 1 1 0; min-width: 0; }
-/* 날씨 GNB 버튼 - 예전엔 밋밋한 텍스트 링크였는데, header-nav(배 목록/예약현황/
-   알림) 필 버튼과 룩앤필이 안 맞는다는 지적을 받아 같은 언어(둥근 필, 아이콘)로
-   맞췄다. 모바일에서는 header-nav 전체가 숨는데(날씨로 가는 하단 탭이 없어서)
-   이 링크만 유일한 경로라 위치(.aux-links)는 그대로 두고 스타일만 바꾼다. */
 .aux-links { display: flex; align-items: center; gap: 6px; flex: none; }
 .aux-links a {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
@@ -233,6 +211,7 @@ input.weather-select { background-image: none; }
 .weather-select:disabled { color: var(--ink-softer); background-color: var(--bg-soft); }
 /* ?embed=1 : 출조 기록 날씨 팝업(iframe) 안에서는 헤더·하단 내비·제목을 숨긴다 */
 .is-embed .app-header, .is-embed .bottom-tabbar, .is-embed .page-title-row { display: none !important; }
+.is-embed { --aft-bottom-bar: 0px; }
 .is-embed .app-main { padding-top: 14px; padding-bottom: 24px; }
 .btn-search {
   height: 46px; padding: 0 22px; border-radius: 14px; border: none; cursor: pointer;
@@ -433,8 +412,7 @@ input.weather-select { background-image: none; }
 .tide-curve-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 6px; }
 .tide-curve-title { font-size: 13.5px; font-weight: 780; letter-spacing: -0.4px; white-space: nowrap; }
 .tide-curve-meta { font-size: 11.5px; font-weight: 640; color: oklch(0.5 0.015 250); }
-.tide-curve-scroll { overflow-x: auto; overflow-y: hidden; }
-.tide-curve-scroll > svg { min-width: 620px; }
+.tide-curve-plot > svg { display: block; }
 
 /* 탭 셸 (오늘 상세 / 월별 물때) */
 .tide-view-tabs { display: flex; gap: 2px; padding: 3px; background: oklch(0.945 0.006 240); border-radius: 12px; margin: 14px 16px; }
@@ -463,9 +441,10 @@ input.weather-select { background-image: none; }
 .tide-month-date .d { font-size: 13px; font-weight: 760; white-space: nowrap; }
 .tide-month-date .l { font-size: 10px; font-weight: 620; color: oklch(0.5 0.015 250); white-space: nowrap; }
 .tide-month-detail-btn {
-  flex: none; height: 26px; padding: 0 9px; border-radius: 8px; border: 1px solid oklch(0.9 0.01 245); background: oklch(0.965 0.02 245);
-  color: oklch(0.42 0.12 248); font-size: 10.5px; font-weight: 720; cursor: pointer; white-space: nowrap;
+  position: relative; flex: none; height: 30px; padding: 0 12px; border-radius: 9px; border: 1px solid oklch(0.9 0.01 245); background: oklch(0.965 0.02 245);
+  color: oklch(0.42 0.12 248); font-size: 12px; font-weight: 720; cursor: pointer; white-space: nowrap;
 }
+.tide-month-detail-btn::before { content: ''; position: absolute; inset: -7px -4px; }
 .tide-month-detail-btn:hover { background: oklch(0.93 0.04 245); }
 /* 물흐름(사리/조금) 세기를 %로 - 바다타임 등 다른 앱의 가로 퍼센트 바를
    참고해 깔끔하게 다시 그렸다. "N물" 배지는 좁게, 바는 남는 폭을 최대한
@@ -508,20 +487,6 @@ input.weather-select { background-image: none; }
 .idx-나쁨 { background: oklch(0.93 0.06 25); color: oklch(0.5 0.16 25); }
 .idx-매우나쁨 { background: oklch(0.9 0.08 25); color: oklch(0.45 0.17 25); }
 .fishing-detail { color: var(--ink-soft); font-size: 12px; }
-
-/* 하단 탭바 (index.html/status.html 과 동일) */
-.bottom-tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; gap: 6px;
-  padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
-  background: oklch(0.99 0.004 250 / 0.9); backdrop-filter: blur(18px); border-top: 1px solid var(--line);
-}
-.bottom-tab {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  height: 52px; border-radius: 15px; color: oklch(0.6 0.015 255); text-decoration: none;
-}
-.bottom-tab.active { background: oklch(0.95 0.025 245); color: oklch(0.42 0.14 245); }
-.bottom-tab-icon { font-size: 17px; line-height: 1; }
-.bottom-tab-label { font-size: 11px; font-weight: 700; }
 
 @media (max-width: 768px) {
   .header-nav { display: none; }
@@ -804,12 +769,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultWrap.style.display = 'block';
     titleEl.textContent = `${portName} (${dateStr})`;
+    setDayTabLabel(dateStr);
     subEl.textContent = '조회 중...';
     setTideView('day');
 
     await loadDayView(portId, portName, city, dateStr);
     loadFishingIndex(portName, dateStr);
   });
+
+  // 탭 이름에 보고 있는 날짜를 적는다 - 26일을 보는데 "오늘 상세"라고 나왔다.
+  function setDayTabLabel(dateStr) {
+    const [, m, d] = dateStr.split('-').map(Number);
+    document.getElementById('tide-tab-day').textContent =
+      (dateStr === fmtDate(new Date()) ? '오늘' : m + '/' + d) + ' 상세';
+  }
 
   // ---- 탭 전환 ----
   function setTideView(view) {
@@ -850,6 +823,7 @@ document.addEventListener('DOMContentLoaded', () => {
     dateEl.value = dateStr;
     window._calRefreshLabel && window._calRefreshLabel();
     titleEl.textContent = `${currentPortName} (${dateStr})`;
+    setDayTabLabel(dateStr);
     setTideView('day');
     loadDayView(currentPortId, currentPortName, currentCity, dateStr);
     loadFishingIndex(currentPortName, dateStr);
@@ -1085,11 +1059,15 @@ document.addEventListener('DOMContentLoaded', () => {
     return Number(m[1]) * 60 + Number(m[2]);
   }
 
-  function buildTideCurveSvg(data) {
+  // width: 그릴 칸의 실제 폭(px). 그 폭에 맞춰 1:1 로 그린다 - 예전엔 늘
+  // 1000 폭으로 그려 옆으로 밀어야 했고 글자가 9px 로 줄어 읽기 어려웠다.
+  function buildTideCurveSvg(data, width) {
     const events = (data.tide_events || []).filter(e => e.mins != null && e.level != null).slice().sort((a, b) => a.mins - b.mins);
     if (!events.length) return '';
 
-    const W = 1000, H = 300, plotTop = 34, plotBot = 246, padX = 8;
+    const compact = width > 0 && width < 700;
+    const W = width > 0 ? Math.round(width) : 1000, H = 300, plotTop = 34, plotBot = H - 54, padX = 8;
+    const edge = compact ? 24 : 60;   // 이보다 가장자리에 가까운 글자는 안쪽으로 붙인다
     const extrap = (ev, factor) => {
       const sign = ev.type === 'high' ? -1 : 1;
       return ev.level + sign * Math.abs(ev.delta || 0) * factor;
@@ -1102,7 +1080,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const span = (maxV - minV) || 1;
 
     const x = t => padX + (t / 1440) * (W - 2 * padX);
-    const y = v => plotTop + 92 + (1 - (v - minV) / span) * (plotBot - plotTop - 100);
+    // 만조 글자는 점 위, 간조 글자는 점 아래에 세 줄씩 들어간다. 그만큼 위아래를 비워 둬야
+    // 간조 글자가 시간 눈금과 겹치거나 잘리지 않는다.
+    const y = v => plotTop + 60 + (1 - (v - minV) / span) * (plotBot - plotTop - 112);
 
     const curvePoints = [];
     for (let t = 0; t <= 1440; t += 20) {
@@ -1142,8 +1122,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const isLow = ev.type === 'low';
       const dotColor = isLow ? '#3b82f6' : '#f16a6a';
       const labelColor = isLow ? '#2563eb' : '#ef4444';
-      const anchor = px < 60 ? 'start' : px > W - 60 ? 'end' : 'middle';
-      const textY = isLow ? py + 42 : py - 30;
+      const anchor = px < edge ? 'start' : px > W - edge ? 'end' : 'middle';
+      const textY = isLow ? py + 18 : py - 36;
       const deltaText = ev.delta != null ? ((ev.delta >= 0 ? '▲+' : '▼') + ev.delta) : '';
       eventMarkers +=
         '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="4" fill="' + dotColor + '" stroke="#fff" stroke-width="1.5"/>' +
@@ -1155,18 +1135,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     let hourTicks = '';
-    for (let h = 0; h <= 24; h += 2) {
+    for (let h = 0; h <= 24; h += (compact ? 4 : 2)) {
       const px = x(h * 60);
       const bold = h === 0 || h === 24;
       hourTicks +=
-        '<text x="' + px.toFixed(1) + '" y="' + (plotBot + 20) + '" text-anchor="middle" font-size="10" font-weight="' + (bold ? '800' : '600') + '" fill="' + (bold ? '#374151' : '#9ca3af') + '">' + String(h).padStart(2, '0') + '시</text>';
+        '<text x="' + px.toFixed(1) + '" y="' + (plotBot + 20) + '" text-anchor="' + (h === 0 ? 'start' : h === 24 ? 'end' : 'middle') + '" font-size="11" font-weight="' + (bold ? '800' : '600') + '" fill="' + (bold ? '#374151' : '#626a76') + '">' + String(h).padStart(2, '0') + '시</text>';
     }
 
     const edgeDots = '<circle cx="' + x(0).toFixed(1) + '" cy="' + y(anchors[0].v).toFixed(1) + '" r="3" fill="#9aa3ae"/>' +
       '<circle cx="' + x(1440).toFixed(1) + '" cy="' + y(anchors[anchors.length - 1].v).toFixed(1) + '" r="3" fill="#9aa3ae"/>';
 
     return (
-      '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="220" xmlns="http://www.w3.org/2000/svg">' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" role="img" aria-label="조위 곡선(추정)" xmlns="http://www.w3.org/2000/svg">' +
         '<defs><linearGradient id="tideCurveFill" x1="0" y1="0" x2="0" y2="1">' +
           '<stop offset="0%" stop-color="#b9c4d6"/><stop offset="100%" stop-color="#c6cfdd" stop-opacity="0.15"/>' +
         '</linearGradient></defs>' +
@@ -1179,18 +1159,27 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ---- "오늘 상세" 탭 렌더 ----
+  let redrawTideCurve = () => {};
+  window.addEventListener('resize', () => redrawTideCurve());
+
   function renderTideDay(data, contentEl) {
     if (!data.hourly?.length && !data.tide_events?.length) {
       contentEl.innerHTML = '<div class="popup-error">날씨/물때 정보를 찾을 수 없습니다.</div>';
       return;
     }
-    const curveSvg = buildTideCurveSvg(data);
+    // 카드 안쪽 폭 = 결과 칸 - (칸 여백 + 카드 여백). 화면 폭이 바뀌면 다시 그린다.
+    const plotWidth = () => { const cs = getComputedStyle(contentEl); return contentEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 36; };
+    const curveSvg = buildTideCurveSvg(data, plotWidth());
+    redrawTideCurve = () => {
+      const plot = contentEl.querySelector('.tide-curve-plot');
+      if (plot && contentEl.clientWidth) plot.innerHTML = buildTideCurveSvg(data, plotWidth());
+    };
     contentEl.innerHTML =
       buildTideCardsHtml(data) +
       (curveSvg ? (
         '<div class="tide-curve-card">' +
           '<div class="tide-curve-head"><span class="tide-curve-title">조위 곡선</span><span class="tide-curve-meta">추정 곡선 · 실측치 아님</span></div>' +
-          '<div class="tide-curve-scroll">' + curveSvg + '</div>' +
+          '<div class="tide-curve-plot">' + curveSvg + '</div>' +
         '</div>'
       ) : '') +
       buildTideHourlyHtml(data) +

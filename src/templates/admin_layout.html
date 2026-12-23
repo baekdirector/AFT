@@ -60,22 +60,25 @@
     margin-left: auto; font-size: 10.5px; font-weight: 740; padding: 2px 7px; border-radius: 99px;
     background: oklch(0.955 0.006 240); color: oklch(0.58 0.015 250);
   }
+  .adm-build { margin: 18px 12px 12px; font-size: 11.5px; font-weight: 600; color: oklch(0.5 0.015 250); font-variant-numeric: tabular-nums; }
   .adm-lnb-site { display: none; }
   .adm-main { flex: 1 1 0; min-width: 0; }
   .adm-backdrop { display: none; }
 
+  /* 하단에 붙은 추가·저장 버튼을 토스트가 가리지 않게 그 위로 띄운다(_site_nav 와 같은 변수). */
   @media (max-width: 1023px) {
+    :root { --aft-bottom-bar: 72px; }
     .adm-menu-btn { display: grid; }
     .adm-site-links, .adm-title-sub { display: none; }
     .adm-lnb {
       position: fixed; top: 0; left: 0; bottom: 0; height: 100vh; width: 300px; z-index: 90;
-      transform: translateX(-102%); transition: transform 0.22s ease; box-shadow: 20px 0 50px oklch(0.2 0.02 250 / 0.2);
+      transform: translateX(-102%); visibility: hidden; transition: transform 0.22s ease, visibility 0s 0.22s;
       padding-top: 12px;
     }
     .adm-lnb a, .adm-lnb .adm-lnb-soon { min-height: 48px; font-size: 15px; }
     .adm-lnb-site { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px 12px 0; margin-top: 12px; border-top: 1px solid var(--adm-line); }
     .adm-lnb-site a { min-height: 36px; padding: 0 12px; border-radius: 10px; background: oklch(0.96 0.006 240); font-size: 13px; }
-    body.adm-drawer-open .adm-lnb { transform: none; }
+    body.adm-drawer-open .adm-lnb { transform: none; visibility: visible; transition: transform 0.22s ease; box-shadow: 20px 0 50px oklch(0.2 0.02 250 / 0.2); }
     body.adm-drawer-open .adm-backdrop { display: block; position: fixed; inset: 0; z-index: 80; background: oklch(0.2 0.02 250 / 0.46); }
   }
   @media (max-width: 520px) {
@@ -137,6 +140,7 @@
       <a href="{{ url_for('views.status') }}">예약현황</a>
       <a href="{{ url_for('views.watches') }}">알림</a>
     </div>
+    <div class="adm-build" title="이 화면을 내려준 서버의 배포 시각 - 최신 배포인지 확인용">배포 {{ build_time }}</div>
   </nav>
   <div class="adm-backdrop" id="adm-backdrop"></div>
   <main class="adm-main">

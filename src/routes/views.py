@@ -1177,6 +1177,13 @@ def upload_excel():
     if file and (file.filename.endswith('.xlsx') or file.filename.endswith('.xls')):
         try:
             workbook = openpyxl.load_workbook(file)
+        except Exception as e:
+            # 확장자만 엑셀이거나 깨진 파일. openpyxl 의 영문 오류("File is not a zip
+            # file")를 그대로 보여주면 무엇을 해야 할지 알 수 없다.
+            current_app.logger.warning(f"Excel open failed: {e}")
+            return jsonify({'success': False, 'message':
+                            '엑셀(.xlsx) 파일이 아니거나 손상됐어요. "엑셀 다운로드"로 받은 양식에 적어 다시 올려주세요.'}), 400
+        try:
             sheet = workbook.active
 
             # Map existing boats by name for updates
@@ -1235,9 +1242,9 @@ def upload_excel():
         except Exception as e:
             db.session.rollback()
             current_app.logger.error(f"Excel upload failed: {e}")
-            return jsonify({'success': False, 'message': f'파일 처리 중 오류가 발생했습니다: {e}'}), 500
+            return jsonify({'success': False, 'message': '파일을 저장하지 못했어요. 잠시 후 다시 올려주세요. 계속되면 양식의 칸 순서가 그대로인지 확인해주세요.'}), 500
 
-    return jsonify({'success': False, 'message': '엑셀 파일(.xlsx, .xls)만 업로드할 수 있습니다.'}), 400
+    return jsonify({'success': False, 'message': '엑셀(.xlsx) 파일만 올릴 수 있어요.'}), 400
 
 # API 엔드포인트: 선박 목록 JSON으로 반환
 @views.route('/api/ships', methods=['GET'])

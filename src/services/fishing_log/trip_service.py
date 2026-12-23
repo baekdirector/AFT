@@ -256,13 +256,21 @@ def _ranked(values, defaults=()):
 
 
 def list_trips(year, today):
-    """year=None 이면 전체. 예정(가까운 날짜 먼저) 뒤에 완료·취소(최근 먼저)."""
+    """year=None 이면 전체. 예정(가까운 날짜 먼저) 뒤에 완료·취소(최근 먼저).
+
+    올해를 볼 때는 내년 이후에 잡아둔 예정도 같이 준다 - "다가오는 출조"는 해가 바뀌어도
+    이어져야 한다(12월에는 다음 출조가 대개 내년이다). 연도 합계(summary)에는 넣지 않는다.
+    """
     query = FishingTrip.query
     if year is not None:
         query = query.filter(FishingTrip.trip_date >= date(year, 1, 1),
                              FishingTrip.trip_date <= date(year, 12, 31))
     trips = query.all()
-    planned = sorted((t for t in trips if t.status == 'planned'), key=lambda t: (t.trip_date, t.id))
+    later = []
+    if year == today.year:
+        later = FishingTrip.query.filter(FishingTrip.status == 'planned',
+                                         FishingTrip.trip_date > date(year, 12, 31)).all()
+    planned = sorted((t for t in trips + later if t.status == 'planned'), key=lambda t: (t.trip_date, t.id))
     others = sorted((t for t in trips if t.status != 'planned'), key=lambda t: (t.trip_date, t.id), reverse=True)
 
     all_trips = FishingTrip.query.all()
