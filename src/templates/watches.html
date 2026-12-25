@@ -41,10 +41,16 @@
 .empty .pri { width: auto; display: inline-flex; padding: 0 26px; margin-top: 18px; }
 .pri .spin, .lnk .spin { border-color: #ffffff66; border-top-color: #fff; margin-right: 8px; } .lnk .spin { border-color: #d5e2f7; border-top-color: var(--ac); vertical-align: -4px; }
 @media (min-width: 900px) {
-  .w { max-width: 1440px; margin: 0 auto; padding: 36px 28px; display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 44px; align-items: start; }
-  .w-side { position: sticky; top: 104px; padding: 0; } .w-side .h1 { font-size: 31px; } .w-list { padding: 0; } .lh { padding-top: 4px; }
+  .w { max-width: 1440px; margin: 0 auto; padding: 24px 28px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .w-side { position: sticky; top: 80px; padding: 0; } .w-list { padding: 0; } .lh { padding-top: 4px; }
   .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); column-gap: 16px; }
   .pickbar { left: 50%; right: auto; bottom: 24px; transform: translateX(-50%); width: 420px; border: 0; border-radius: 22px; padding: 10px; box-shadow: 0 12px 40px #17202b33; }
+}
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .pw { padding: 16px; border-radius: 18px; } .pw .st svg.i { width: 40px; height: 40px; border-radius: 12px; } .pw b { font-size: 17px; } .pw p { font-size: 14px; } .pw .act button { min-height: 40px; border-radius: 10px; }
+  .lh b { font-size: 17px; } .dh { padding-top: 16px; font-size: 16px; } .dh span { font-size: 13px; }
+  .r { min-height: 60px; padding: 8px !important; border-radius: 12px; } .r .t b { font-size: 15px; } .r small { font-size: 13px; } .r em { padding: 5px 10px; border-radius: 9px; font-size: 14px; }
+  .pickbar .sec { min-height: 44px; }
 }
 @media (hover: hover) { button.r:not([aria-checked=true]):hover { background: var(--soft); } }
 </style>

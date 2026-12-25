@@ -50,9 +50,14 @@
 /* 휴대폰: 항구를 고르기 전에는 지도만, 고른 뒤에는 날씨만 보여준다 */
 @media (max-width: 899px) { .wx:not(.has-place) .wx-main, .wx.has-place:not(.choosing) .wx-side, .wx.choosing .wx-main { display: none; } }
 @media (min-width: 900px) {
-  .wx-side { position: sticky; top: 92px; } .wx-side .h1 { padding: 0 4px 16px; font-size: 31px; } .ports { padding: 16px 0; }
+  .wx-side { position: sticky; top: 80px; } .wx-side .h1 { padding: 0 4px 12px; } .ports { padding: 16px 0; }
   .wx-main { padding: 0; } .pt { padding-top: 4px; } .days { margin: 16px 0 0; padding: 0; } html:not(.is-embed) #change { display: none; }
   .wx-main .ports { padding: 0 0 18px; } .wx:not(.has-place) .wx-main > :not(#view):not(#ports) { display: none; } .wx:not(.has-place) #view { padding-top: 120px; }
+}
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .wx-side .h1 span { font-size: 14px; } .ports { gap: 6px; } .ports button { min-height: 36px; padding: 0 13px; border-radius: 10px; }
+  .pt h2 { font-size: 22px; } .pt small { font-size: 14px; } .days { margin-top: 12px; } .days button { flex-basis: 54px; min-height: 66px; border-radius: 14px; font-size: 13px; } .days b { font-size: 18px; }
+  .mon { border-radius: 18px; } .mon button { min-height: 48px; padding: 5px 12px; border-radius: 12px; } .mon .d b { font-size: 17px; }
 }
 @media (min-width: 900px) and (max-height: 760px) { .wx-side { position: static; } }
 @media (hover: hover) { .mon button:not(.now):hover { background: var(--soft); } }

@@ -44,11 +44,10 @@ a.sec:hover { color: var(--ink); }
 .pin.south[aria-pressed=true] span { background: var(--teal-deep); }
 /* 넓은 화면에서 왼쪽에 크게 붙는 지도 칸. 지도 비율(390x431)이 화면 높이를 넘지 않는 폭까지만 키운다. */
 @media (min-width: 900px) {
-  .split { --side: min(47vw, 680px, calc((100dvh - 180px) * .9)); max-width: 1440px; margin: 0 auto; padding: 28px; display: grid; grid-template-columns: max(400px, var(--side)) minmax(0, 1fr); column-gap: 40px; align-items: start; }
-  .split .map { border-radius: 26px; }
+  .split { --side: min(36vw, 460px, calc((100dvh - 150px) * .9)); max-width: 1440px; margin: 0 auto; padding: 24px 28px; display: grid; grid-template-columns: max(360px, var(--side)) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .split .map { border-radius: 20px; }
 }
 @media (min-width: 700px) and (max-width: 899px) { .map { max-width: 600px; margin: 0 auto; border-radius: 26px; } }
-@media (min-width: 1200px) { .pin span { height: 40px; font-size: 17px; border-radius: 14px; } .pin small { font-size: 15px; } }
 /* 어종. 색은 UI.SPECIES 가 어종마다 하나씩 정해 준다. */
 .fish { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 9px; border-radius: 9px; background: var(--fb, #e9edf2); color: var(--ff, #46515e); font-size: 15px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
 .fishes { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
@@ -84,6 +83,18 @@ html.sheet-lock { overflow: hidden; }
 .tick { width: 26px; height: 26px; border-radius: 50%; background: #e4e8ee; display: grid; place-items: center; color: #fff; flex: none; }
 .tick svg.i { width: 18px; height: 18px; stroke-width: 2.6; }
 [aria-checked=true] > .tick, [aria-pressed=true] > .tick { background: var(--ac); }
+/* 마우스로 쓰는 넓은 화면은 부품을 한 단계 작게. 손가락으로 누르는 기기(태블릿 포함)는 위의 44px 이상을 그대로 쓴다. */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .ui { font-size: 15px; }
+  .h1 { font-size: 22px; }
+  .pri { min-height: 44px; border-radius: 12px; font-size: 15px; } .sec { min-height: 42px; border-radius: 12px; }
+  .lnk { min-height: 36px; font-size: 14px; } .ib { width: 36px; height: 36px; border-radius: 10px; }
+  .tb { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
+  .chips { gap: 6px; } .chips > button { min-height: 34px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
+  .fish { min-height: 22px; padding: 1px 7px; border-radius: 7px; font-size: 13px; }
+  .cal button { height: 46px; border-radius: 12px; font-size: 15px; } .cm button { width: 40px; height: 40px; }
+  .sheet { border-radius: 22px; } .sh b { font-size: 20px; } .sh small, .memo { font-size: 14px; } .ck { min-height: 44px; font-size: 15px; }
+}
 @media (prefers-reduced-motion: reduce) { .ui *, .sheet, .sheet-dim { transition: none !important; } .spin { animation-duration: 3s; } }
 /* 시트가 열려 있으면 알림 문구를 위쪽에 띄운다(아래 버튼을 가리지 않게) */
 .sheet-lock #aft-toast-stack { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 16px); }

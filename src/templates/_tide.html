@@ -32,6 +32,22 @@
 .td-src { margin: 2px 4px 0; font-size: 14px; color: var(--sub); } .td-src a, .td-card .lnk { color: var(--ac-deep); }
 @media (max-width: 480px) { .td-num svg.i { display: none; } }
 @media (max-width: 380px) { .td-num b { font-size: 18px; } .td-num div { padding: 10px 9px; } }
+/* 보기가 놓인 칸이 넓으면(넓은 화면의 날씨, 넓은 시트) 요약·해와 달을 왼쪽, 만조와 간조를 오른쪽에 나란히 둔다 */
+:has(> .td) { container-type: inline-size; }
+@container (min-width: 720px) {
+  .td:has(> .td-tide) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
+  .td:has(> .td-tide) > * { grid-column: 1 / -1; }
+  .td:has(> .td-tide) > :is(.td-hero, #fishing, .td-astro) { grid-column: 1; } .td > .td-hero { grid-row: 1; } .td:has(> .td-tide) > #fishing { grid-row: 2; } .td:has(> .td-tide) > .td-astro { grid-row: 3; }
+  .td-tide .td-ev { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; } .td-tide .td-ev div { padding: 8px; } .td-tide .td-ev span { font-size: 13px; white-space: nowrap; }
+  .td > .td-tide { grid-column: 2 !important; grid-row: 1 / span 3; }
+}
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .td-hero { padding: 16px 18px; border-radius: 18px; } .td-top svg { width: 46px; height: 46px; } .td-top b { font-size: 26px; } .td-top small, .td-flow { font-size: 14px; } .td-ok { padding: 4px 10px; border-radius: 9px; font-size: 14px; }
+  .td-flow { margin-top: 12px; } .td-bar { height: 8px; } .td-num { margin-top: 12px; } .td-num div { padding: 8px 10px; border-radius: 12px; } .td-num b { font-size: 17px; }
+  .td-card { padding: 16px; border-radius: 18px; } .td-card h3 { font-size: 16px; } .td-ev div { border-radius: 12px; } .td-ev b { font-size: 18px; }
+  .td-hours { margin: 0 -16px; padding: 0 16px; } .td-hours > div { padding: 8px 4px; border-radius: 12px; font-size: 13px; } .td-hours small { font-size: 13px; } .td-hours b { font-size: 17px; }
+  .td-sun div { padding: 8px 4px; border-radius: 12px; } .td-sun small { font-size: 13px; } .td-sun b { font-size: 15px; }
+}
 </style>
 <script>
 const Tide = (function () {
@@ -92,12 +108,12 @@ const Tide = (function () {
         ${f ? `<div class="td-flow"><span>${f}</span><span>물살 ${flow}%</span></div><div class="td-bar"><i style="width:${flow}%"></i></div>` : ''}
         ${hours.length ? `<div class="td-num">${wave.length ? stat('wave', '최대 파고', maxWave.toFixed(1), 'm') : ''}${wind.length ? stat('wind', '최대 바람', maxWind.toFixed(1), 'm/s') : ''}${temp.length ? stat('temp', '기온', `${Math.min(...temp)}~${Math.max(...temp)}`, '°') : ''}</div>` : ''}
       </section>${extra}
-      ${events.length ? `<section class="td-card"><h3>만조와 간조</h3><div class="td-ev">${events.map(e => `<div class="${e.type === 'high' ? 'hi' : ''}"><small>${e.type === 'high' ? '만조' : '간조'}</small><b>${esc(e.time)}</b><span>${e.level != null ? e.level + 'cm' : ''}${e.delta != null ? ` ${e.delta >= 0 ? '▲' : '▼'}${Math.abs(e.delta)}` : ''}</span></div>`).join('')}</div><div class="td-curve"></div><p class="note">곡선은 만조와 간조 시각으로 그린 추정이에요</p></section>` : ''}
+      ${events.length ? `<section class="td-card td-tide"><h3>만조와 간조</h3><div class="td-ev">${events.map(e => `<div class="${e.type === 'high' ? 'hi' : ''}"><small>${e.type === 'high' ? '만조' : '간조'}</small><b>${esc(e.time)}</b><span>${e.level != null ? e.level + 'cm' : ''}${e.delta != null ? ` ${e.delta >= 0 ? '▲' : '▼'}${Math.abs(e.delta)}` : ''}</span></div>`).join('')}</div><div class="td-curve"></div><p class="note">곡선은 만조와 간조 시각으로 그린 추정이에요</p></section>` : ''}
       ${hours.length ? `<section class="td-card"><h3>시간별 날씨<small>바람 m/s, 파고 m</small></h3><div class="td-hours" tabindex="0" role="group" aria-label="시간별 날씨">${hours.map(h => {
         const w = num(h.wind_speed), v = num(h.wave_height);
         return `<div><small>${esc(h.time)}</small>${h.weather_icon_url ? `<img src="${esc(h.weather_icon_url)}" alt="" onerror="this.remove()">` : ''}<span class="tx">${esc(h.weather_text)}</span><b>${esc(h.temperature)}</b>${w != null ? `<span class="td-wind ${w < 4 ? '' : w < 8 ? 'w2' : w < 12 ? 'w3' : 'w4'}" aria-label="${esc(h.wind_dir)}풍 ${w}m/s"><svg viewBox="0 0 24 24" style="transform:rotate(${DEG[h.wind_dir] || 0}deg)" aria-hidden="true">${ARROW}</svg>${w}</span><small>${esc(h.wind_dir)}</small>` : ''}${v != null ? `<span class="wv">파고 ${v}</span>` : ''}${num(h.precipitation) ? `<span class="wv">비 ${esc(h.precipitation)}</span>` : ''}</div>`;
       }).join('')}</div></section>` : ''}
-      ${sun.sunrise || sun.moonrise ? `<section class="td-card"><h3>해와 달</h3><div class="td-sun">${[['sunrise', '일출', 'sun'], ['sunset', '일몰', 'sun'], ['moonrise', '월출', 'moon'], ['moonset', '월몰', 'moon']].filter(k => sun[k[0]]).map(k => `<div class="${k[2] === 'moon' ? 'm' : ''}">${UI.icon(k[2])}<small>${k[1]}</small><b>${esc(sun[k[0]])}</b></div>`).join('')}</div></section>` : ''}
+      ${sun.sunrise || sun.moonrise ? `<section class="td-card td-astro"><h3>해와 달</h3><div class="td-sun">${[['sunrise', '일출', 'sun'], ['sunset', '일몰', 'sun'], ['moonrise', '월출', 'moon'], ['moonset', '월몰', 'moon']].filter(k => sun[k[0]]).map(k => `<div class="${k[2] === 'moon' ? 'm' : ''}">${UI.icon(k[2])}<small>${k[1]}</small><b>${esc(sun[k[0]])}</b></div>`).join('')}</div></section>` : ''}
       ${data.lat != null && data.lon != null ? `<section class="td-card"><h3>바람 지도<small>현재 예보, 윈디</small></h3><div class="chips" role="group" aria-label="지도 종류">${[['wind', '바람'], ['waves', '파고'], ['rain', '비']].map(([k, t], i) => `<button type="button" data-layer="${k}" aria-pressed="${!i}">${t}</button>`).join('')}</div><div class="td-map"><iframe src="${windy(data.lat, data.lon, 'wind')}" title="윈디 바람 지도" loading="lazy"></iframe></div><a class="lnk" style="display:grid;place-items:center" href="https://www.windy.com/?${data.lat},${data.lon},9" target="_blank" rel="noopener">윈디에서 크게 보기</a></section>` : ''}
       <p class="td-src">자료: 바다타임${data.source_url ? ` <a href="${esc(data.source_url)}" target="_blank" rel="noopener">원본 보기</a>` : ''}</p></div>`;
   }

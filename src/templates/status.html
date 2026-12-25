@@ -44,6 +44,8 @@
 
     <!-- ② 조회 결과 -->
     <section id="result" class="result" aria-label="조회 결과" hidden>
+      <!-- 넓은 화면에서는 이 묶음이 왼쪽에 붙어 있고, 휴대폰에서는 묶음이 없는 것처럼(display: contents) 위에서부터 쌓인다 -->
+      <div class="rs">
       <div class="rt">
         <button type="button" class="ib" id="back-btn" aria-label="날짜와 지역 바꾸기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div><h1 id="results-title" tabindex="-1"></h1><small id="results-where"></small></div>
@@ -53,6 +55,7 @@
       <p id="missing-notice" class="missing" hidden><span id="missing-text"></span><button type="button" class="tb" id="retry-missing-btn">다시 받기</button></p>
       <div class="chips fishbar" id="fishbar" role="group" aria-label="어종으로 추리기"></div>
       <div class="chips jump" id="jump" role="group" aria-label="결과 추리기와 지역 이동"></div>
+      </div>
       <div id="results-body" class="rl"></div>
       <!-- 화면낭독기용 진행 안내. 배가 도착할 때마다 바뀌는 숫자를 다 읽으면 시끄러워서
            시작·중간·끝에만 여기에 적는다(announce). -->
@@ -129,17 +132,18 @@
 .got button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 14px; border-radius: 14px; background: var(--ac-soft); color: var(--ac-deep); font-weight: 600; font-size: 15px; } .got svg.i { width: 16px; height: 16px; }
 .go { position: sticky; bottom: var(--aft-bottom-bar); z-index: 5; padding: 10px 16px 12px; background: #fff; }
 /* ② 결과 */
+.rs { display: contents; }
 .rt { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; background: #fff; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px 8px; }
 .rt > div { flex: 1; min-width: 0; } .rt h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; outline: 0; } .rt small { display: block; font-size: 14px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sum { margin: 8px 12px 0; padding: 18px 20px 20px; border-radius: 24px; background: var(--grad); color: #fff; } .sum p { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .sum em { font-style: normal; font-size: 38px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; } .sum small { display: block; font-size: 15px; margin-top: 2px; }
+.sum { margin: 6px 12px 0; padding: 12px 18px 16px; border-radius: 20px; background: var(--grad); color: #fff; } .sum p { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .sum em { font-style: normal; font-size: 32px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; } .sum small { display: block; font-size: 14px; }
 .prog { height: 6px; border-radius: 6px; margin-top: 12px; background: #ffffff40; overflow: hidden; } .prog i { display: block; height: 100%; width: 0; border-radius: 6px; background: #fff; transition: width .4s; }
 /* 어종 줄: 이 날짜에 자리 있는 배를 어종으로 바로 추린다 */
-.fishbar { padding: 14px 16px 0; min-height: 58px; } .fishbar > button { display: flex; align-items: center; gap: 6px; background: var(--fb); color: var(--ff); box-shadow: none; font-size: 16px; font-weight: 700; } .fishbar b { font-weight: 700; opacity: .85; }
+.fishbar { padding: 12px 16px 0; min-height: 56px; } .fishbar > button { display: flex; align-items: center; gap: 6px; background: var(--fb); color: var(--ff); box-shadow: none; font-size: 16px; font-weight: 700; } .fishbar b { font-weight: 700; opacity: .85; }
 .fishbar > button[aria-pressed=true] { background: var(--ff); color: #fff; } .fishbar > button svg.i { width: 18px; height: 18px; stroke-width: 2.6; margin-left: -4px; }
 .missing { display: flex; align-items: center; gap: 12px; margin: 14px 16px 0; padding: 10px 10px 10px 16px; border-radius: 16px; background: #fdeeee; font-size: 15px; } .missing span { flex: 1; } .missing .tb { background: #fff; }
-.jump { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 60px); z-index: 5; background: #fff; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.jump { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 60px); z-index: 5; background: #fff; padding: 8px 16px; border-bottom: 1px solid var(--line); }
 .jump > button[data-jump] { background: var(--soft); box-shadow: none; } .jump > button[data-jump].south b { color: var(--teal-deep); } .jump b { font-weight: 700; color: var(--ac-deep); margin-left: 5px; }
-.rl { padding: 0 12px 28px; } .rl h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 24px 8px 6px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 122px); } .rl h2 small { padding: 3px 9px; border-radius: 9px; background: var(--ac-soft); font-size: 14px; font-weight: 600; color: var(--ac-deep); letter-spacing: 0; } .rl h2.south small { background: var(--teal-soft); color: var(--teal-deep); }
+.rl { padding: 0 12px 28px; } .rl h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 18px 8px 4px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 122px); } .rl h2 small { padding: 3px 9px; border-radius: 9px; background: var(--ac-soft); font-size: 14px; font-weight: 600; color: var(--ac-deep); letter-spacing: 0; } .rl h2.south small { background: var(--teal-soft); color: var(--teal-deep); }
 .fleet { margin: 10px 0; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1.5px #bcd3f5; }
 .fleet > h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 11px 14px; background: #dce9ff; font-size: 17px; font-weight: 700; letter-spacing: -.02em; color: #0a3f94; }
 .fleet > h3 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fleet > h3 b { flex: none; padding: 2px 8px; border-radius: 8px; background: #fff; font-size: 14px; } .fleet > h3 small { flex: none; margin-left: auto; font-size: 14px; font-weight: 600; letter-spacing: 0; }
@@ -150,9 +154,9 @@
 .s .t { flex: 1; min-width: 0; } .s .t span, .s small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .s small { font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
 .s em { font-style: normal; flex: none; font-size: 15px; font-weight: 500; color: var(--sub); }
 .s .t .fishes { display: flex; flex-wrap: nowrap; margin: 5px 0 4px; } .s .t .fishes .fish { display: inline-flex; overflow: visible; }
-.s.ok { min-height: 84px; font-size: 18px; font-weight: 700; }
+.s.ok { min-height: 78px; font-size: 18px; font-weight: 700; }
 .s.ok em { font-size: 16px; font-weight: 600; color: var(--ac); } .s.ok em b { font-size: 27px; font-weight: 700; letter-spacing: -.03em; margin-right: 1px; } .s.ok.few em { color: var(--hot); }
-.s.off { min-height: 50px; font-weight: 400; font-size: 16px; color: var(--sub); }
+.s.off { min-height: 44px; padding: 4px 8px !important; font-weight: 400; font-size: 16px; color: var(--sub); }
 .s em.bell { display: flex; align-items: center; gap: 4px; color: var(--ac-deep); font-weight: 600; } .s em.bell svg.i { width: 18px; height: 18px; }
 .s.wait { color: var(--sub); font-weight: 500; } .s.wait em { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .s.err small { color: var(--hot-deep); } .s.err em { color: var(--ac-deep); font-weight: 600; }
@@ -161,16 +165,36 @@
 .pri .spin { border-color: #ffffff66; border-top-color: #fff; margin-right: 8px; }
 @media (hover: hover) { button.s:hover { background: var(--soft); } }
 @media (min-width: 769px) {
-  .rt { top: 69px; padding-top: 14px; } .jump { top: 133px; } .rl h2 { scroll-margin-top: 200px; }
+  .rt { top: 57px; padding-top: 14px; } .jump { top: 121px; } .rl h2 { scroll-margin-top: 188px; }
 }
 @media (min-width: 900px) {
   .pick { grid-template-rows: auto auto 1fr; }
-  .where { grid-column: 1; grid-row: 1 / span 3; } .when, .got, .go { grid-column: 2; } .got { padding: 14px 0 0; } .go { position: static; padding: 20px 0 0; }
-  .hd { padding: 12px 0 0 4px; } .ymd { padding: 18px 0 0; } .info { padding-left: 4px; } .quick { flex-wrap: wrap; padding: 10px 0 0; } #bulk { padding: 14px 0; }
-  .h1 { font-size: 31px; } .ymd label, .ymd > button { height: 66px; } .ymd input { font-size: 25px; width: 34px; } .ymd .y input { width: 62px; }
-  .result { max-width: 1440px; margin: 0 auto; padding: 0 28px; }
-  .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); column-gap: 20px; align-items: start; }
-  .rows > :has(> .fleet) { grid-column: 1 / -1; } .ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); } .fleet .s, .fleet .s + .s { box-shadow: 0 0 0 .5px var(--line); }
+  .where { grid-column: 1; grid-row: 1 / span 3; } .when, .got, .go { grid-column: 2; width: 100%; max-width: 640px; } .got { padding: 14px 0 0; } .go { position: static; padding: 20px 0 0; }
+  .hd { padding: 0 0 0 4px; } .ymd { padding: 18px 0 0; } .info { padding-left: 4px; } .quick { flex-wrap: wrap; padding: 10px 0 0; } #bulk { padding: 14px 0; }
+  /* 결과: 왼쪽에 날짜·요약·추리기를 붙여 두고, 오른쪽은 배 한 척이 한 줄인 표로 읽는다 */
+  .result { max-width: 1440px; margin: 0 auto; padding: 24px 28px 40px; display: grid; grid-template-columns: 248px minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .rs { display: block; position: sticky; top: 80px; max-height: calc(100dvh - 104px); overflow-y: auto; scrollbar-width: thin; }
+  .rt { position: static; flex-wrap: wrap; padding: 0; } .rt .ib { margin-left: -8px; } .rt .tb { width: 100%; margin-top: 12px; text-align: center; }
+  .sum { margin: 10px 0 0; padding: 12px 16px 14px; border-radius: 16px; } .sum p { font-size: 15px; } .sum em { font-size: 28px; } .sum small { font-size: 13px; }
+  .missing { margin: 10px 0 0; border-radius: 12px; font-size: 14px; }
+  .fishbar, .jump { flex-wrap: wrap; overflow: visible; min-height: 0; padding: 16px 0 0; } .jump { position: static; border: 0; }
+  .jump > [data-only] { width: 100%; text-align: center; }
+  .rl { padding: 0; container-type: inline-size; } .rl h2 { padding: 28px 4px 8px; font-size: 17px; scroll-margin-top: 48px; } .rl h2:first-child { padding-top: 6px; } .rl h2 small { font-size: 13px; }
+  .rows { display: grid; column-gap: 24px; align-items: start; }
+  .s, .s.ok, .s.off { min-height: 44px; padding: 4px 12px !important; border-radius: 0; font-size: 15px; box-shadow: inset 0 -1px 0 var(--line); }
+  .s .t { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) fit-content(180px); column-gap: 8px; align-items: center; } .s.off .t { display: block; }
+  .s .t > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+  .s .t .fishes { grid-column: 2; margin: 0; flex-wrap: wrap; white-space: normal; } .s .t small { grid-area: 1 / 3; font-size: 13px; } .s:is(.wait, .err) .t small { grid-column: 2 / -1; }
+  .s em { min-width: 58px; text-align: right; font-size: 14px; } .s.ok em { font-size: 14px; } .s.ok em b { font-size: 20px; } .s em.bell, .s.wait em { justify-content: flex-end; }
+  .fleet { margin: 8px 0; border-radius: 12px; } .fleet > h3 { padding: 6px 12px; font-size: 14px; } .fleet > h3 b, .fleet > h3 small { font-size: 13px; }
+  .fleet .s { padding: 4px 12px !important; } .fleet .s + .s { box-shadow: inset 0 -1px 0 var(--line); } .fleet .s:last-child { box-shadow: none; }
+}
+@container (min-width: 900px) { .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); } .s:not(.off) .t { grid-template-columns: clamp(106px, 11.7cqw, 132px) minmax(0, 1fr) fit-content(180px); } }
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .s, .s.ok, .s.off { min-height: 38px; } .fishbar > button { font-size: 14px; }
+  .ymd { grid-template-columns: 1.35fr 1fr 1fr 48px; } .ymd label, .ymd > button { height: 48px; border-radius: 12px; font-size: 14px; } .ymd input { font-size: 19px; width: 25px; } .ymd .y input { width: 48px; }
+  .info, .got p { font-size: 14px; } .got button { min-height: 36px; border-radius: 10px; font-size: 14px; }
+  .num { font-size: 18px; } .num b { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { .pop .s { animation: none; } }
 
@@ -701,13 +725,26 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   const regionsOf = r => REGION_NAMES.filter(name => r.boats.some(b => b.region === name));
 
+  // 넓은 화면은 한 지역을 두 칸으로 놓는다. 줄 수가 비슷해지는 곳에서 한 번 자르고, 답이 도착하는
+  // 동안에는 그대로 둔다 - 배가 읽는 도중에 옆 칸으로 옮겨 가지 않게. 좁은 화면은 그냥 이어서 쌓인다.
+  function columnsHtml(r, boats) {
+    const slots = boats.map(b => {
+      const html = slotHtml(r, b), old = r.st.get(b.id).old, n = Math.max((html.match(/class="s /g) || []).length, html && old ? old.length : 0);
+      return { html: `<div data-slot="${b.id}">${html}</div>`, h: n > 1 ? n + 1.2 : n };
+    });
+    const total = slots.reduce((a, x) => a + x.h, 0);
+    let sum = 0;
+    const cols = ['', ''];
+    slots.forEach(x => { cols[sum + x.h / 2 <= total / 2 ? 0 : 1] += x.html; sum += x.h; });
+    return cols.map(c => `<div>${c}</div>`).join('');
+  }
   function renderResults() {
     const r = run, names = regionsOf(r);
     $id('results-title').textContent = UI.dateLabel(r.date);
     $id('results-where').textContent = names.length > 4 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}곳` : names.join(', ');
     tbody.innerHTML = names.map((name, i) => {
       const tide = UI.mulddae(r.date, name);
-      return `<h2 id="region-${i}"${UI.isSouth(name) ? ' class="south"' : ''}>${UI.esc(name)}${tide ? `<small>${UI.isSouth(name) ? '남해' : '서해'} ${tide}</small>` : ''}</h2><div class="rows">${r.boats.filter(b => b.region === name).map(b => `<div data-slot="${b.id}">${slotHtml(r, b)}</div>`).join('')}</div>`;
+      return `<h2 id="region-${i}"${UI.isSouth(name) ? ' class="south"' : ''}>${UI.esc(name)}${tide ? `<small>${UI.isSouth(name) ? '남해' : '서해'} ${tide}</small>` : ''}</h2><div class="rows">${columnsHtml(r, r.boats.filter(b => b.region === name))}</div>`;
     }).join('') + '<p class="nil" id="nil" hidden></p>';
     renderHead();
   }
